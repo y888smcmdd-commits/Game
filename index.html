@@ -3,42 +3,46 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Guess where?</title>
 <meta name="claude:search" content="A phone trivia game: look at a photo of a building, then spin and zoom a globe to guess where it stands. Three rounds, scored by distance, with an optional bet on the year each was finished.">
-<link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@600&family=Karla:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Karla:wght@400;700&family=Tilt+Neon&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#eef1f4;--ink:#12233f;--sea:#1d4f91;--land:#dbe7f5;--line:#1d4f91;--pin:#e8462b;--dim:#5a6881;color-scheme:light}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1829;--ink:#e6eefb;--sea:#163a6b;--land:#32598f;--line:#cfe0f7;--dim:#9fb0cc;color-scheme:dark}}:root[data-theme="dark"]{--bg:#0d1829;--ink:#e6eefb;--sea:#163a6b;--land:#32598f;--line:#cfe0f7;--dim:#9fb0cc;color-scheme:dark}
+:root{--bg:#07080d;--ink:#e9f6ff;--dim:#8391a8;--cyan:#2ee6ff;--pink:#ff3ea5;--green:#5dff9a;--pin:#ff3ea5;color-scheme:dark}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%}
-body{background:var(--bg);color:var(--ink);font:16px/1.4 Karla,system-ui,sans-serif;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-header{display:flex;justify-content:space-between;align-items:baseline;padding:12px 16px;border-bottom:1px solid var(--ink)}
-h1,h2{font-family:'Josefin Sans',Futura,sans-serif;font-weight:600}
-h1{font-size:24px}h2{font-size:22px}
+body{height:100dvh;background:var(--bg);color:var(--ink);font:16px/1.45 Karla,system-ui,sans-serif;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+[hidden]{display:none!important}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--pink);box-shadow:0 0 10px #ff3ea566}
+h1,h2,.big,.score{font-family:'Tilt Neon',Futura,sans-serif;font-weight:400}
+h1{font-size:25px;color:#fff;text-shadow:0 0 4px var(--pink),0 0 12px var(--pink)}
+h2{font-size:23px}
+#status{color:var(--cyan);font-size:14px;font-variant-numeric:tabular-nums}
 main{flex:1;display:flex;flex-direction:column;min-height:0}
-.pad{padding:16px;display:flex;flex-direction:column;gap:10px}
-.photo{flex:1;min-height:0;margin:16px 16px 0;border:1px solid var(--ink);padding:6px;display:flex;align-items:center;justify-content:center}
-.photo{position:relative}.photo img{position:absolute;top:6px;left:6px;width:calc(100% - 12px);height:calc(100% - 12px);object-fit:contain}
-body{height:100dvh}
-.stage{flex:1;min-height:0;position:relative;overflow:hidden}.stage canvas{position:absolute;inset:0;width:100%;height:100%}
-#go{position:absolute;top:8px;right:8px;width:36px;height:36px;padding:0;border-radius:50%;font-size:22px;line-height:1;z-index:1}
-button{font:700 17px Karla,system-ui,sans-serif;padding:15px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:2px;width:100%}
-button:disabled{opacity:.35}
-#again{width:auto;padding:6px 10px;font-size:14px}
-a{color:inherit}
-canvas{background:#02050c;flex:1;min-height:0;width:100%;touch-action:none;display:block}
-ol{padding-left:22px}li{padding:5px 0;border-bottom:1px solid #8886}
-.big{font:600 64px 'Josefin Sans',Futura,sans-serif}
-small{color:var(--dim)}
-input{font:inherit;padding:12px;border:1px solid var(--ink);background:transparent;color:inherit;width:100%}
+.pad{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
 .scroll{overflow:auto}
+.photo{position:relative;flex:1;min-height:0;margin:14px 14px 0;border:1px solid var(--cyan);border-radius:8px;box-shadow:0 0 12px #2ee6ff55}
+.photo img{position:absolute;top:6px;left:6px;width:calc(100% - 12px);height:calc(100% - 12px);object-fit:contain}
 .shot{flex:none}.shot img{display:block;width:100%;max-height:34vh;object-fit:contain}
-#rules{position:fixed;inset:0;background:#000a;display:flex;align-items:flex-end;padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px))}
-#rules>div{background:var(--bg);padding:18px;display:flex;flex-direction:column;gap:12px;max-height:100%;overflow:auto;width:100%}
+.stage{flex:1;min-height:0;position:relative;overflow:hidden}
+.stage #globe{position:absolute;inset:0;background:#02030a}
+button{font:700 17px Karla,system-ui,sans-serif;padding:14px;width:100%;background:transparent;color:var(--cyan);border:1px solid var(--cyan);border-radius:8px;box-shadow:0 0 10px #2ee6ff55,inset 0 0 10px #2ee6ff22}
+button:active{background:var(--cyan);color:var(--bg)}
+button:disabled{opacity:.4}
+button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#hint{color:var(--pink);border-color:var(--pink);box-shadow:0 0 10px #ff3ea555}
+#again{width:auto;padding:6px 10px;font-size:13px;color:var(--dim);border-color:#2a3146;box-shadow:none}
+#go{position:absolute;top:8px;right:8px;width:36px;height:36px;padding:0;border-radius:50%;font-size:22px;line-height:1;z-index:1;background:var(--bg)}
+a{color:var(--cyan)}
+small{color:var(--dim)}
+.big{font-size:64px;color:var(--green);text-shadow:0 0 14px #5dff9a99}
+.score{font-size:32px;color:var(--green);text-shadow:0 0 12px #5dff9a99}
+#clue{color:var(--pink)}#clue:empty{display:none}
+input{font:inherit;padding:12px;border:1px solid #2a3146;border-radius:8px;background:#0e111b;color:inherit;width:100%;accent-color:var(--cyan)}
+ol{padding-left:22px}li{padding:5px 0;border-bottom:1px solid #1d2233}
+#rules{position:fixed;inset:0;background:#000c;display:flex;align-items:flex-end;padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px));z-index:5}
+#rules>div{background:var(--bg);border:1px solid var(--pink);border-radius:12px;box-shadow:0 0 16px #ff3ea555;padding:18px;display:flex;flex-direction:column;gap:12px;max-height:100%;overflow:auto;width:100%}
 #rules ul{padding-left:20px}
-.stage #globe{position:absolute;inset:0;background:#02050c}
-.pin i{display:block;width:16px;height:16px;border-radius:50%;border:2.5px solid #fff;background:var(--pin)}.answer i{background:#168a5b}
-.beam::before{content:"";position:absolute;left:5px;bottom:8px;width:6px;height:150px;background:linear-gradient(#5dff9a00,#5dff9a);box-shadow:0 0 14px #5dff9a;transform-origin:bottom;animation:beam 1.1s ease-out forwards;pointer-events:none}
-@keyframes beam{0%{transform:scaleY(0)}30%,60%{transform:scaleY(1);opacity:1}100%{opacity:0}}
-@media(prefers-reduced-motion:reduce){.beam::before{display:none}}
+.pin i{display:block;width:16px;height:16px;border-radius:50%;border:2.5px solid #fff;background:var(--pin);box-shadow:0 0 10px var(--pin)}
+.guess i{background:var(--green);box-shadow:0 0 12px var(--green)}.answer i{background:var(--pink);box-shadow:0 0 10px var(--pink)}
+.stage #fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
 </style></head><body>
 <header><h1>Guess where?</h1><span id="status"></span><button id="again">New buildings</button></header>
 <main id="app"><p class="pad">Loading today’s buildings…</p></main>
@@ -49,7 +53,7 @@ input{font:inherit;padding:12px;border:1px solid var(--ink);background:transpare
 window.onerror=m=>{const n=document.getElementById('msg');if(n)n.textContent='Something broke: '+m;const a=document.getElementById('app');if(a&&/^(Loading|Finding)/.test(a.textContent))a.textContent='Something broke: '+m};
 const $=s=>document.querySelector(s),app=$('#app');
 const day=new Date().toISOString().slice(0,10);let KEY='',level='',run=0;try{run=+localStorage.getItem('guesswhere-run')||0}catch{}
-const ORDER=['easy','medium','hard'],BOARD='guesswhere-board2-'+day;
+const ORDER=['easy','medium','hard'],BOARD='guesswhere-board3-'+day;
 // average interest, measured as article views over the last 30 days
 const LEVELS={easy:[15000,Infinity,'famous landmarks'],medium:[2000,15000,'fairly well known'],hard:[300,2000,'deep cuts']};
 const TYPES=['Infobox building','Infobox religious building','Infobox museum'];
@@ -113,14 +117,13 @@ async function init(){
 }
 function menu(){
   $('#status').textContent=day;
-  app.innerHTML=`<div class="pad scroll"><h2>How to play</h2><ul style="padding-left:20px"><li>See a building, then find it in three steps: region, country, exact spot. There are 3 rounds.</li><li>Region and country are worth 100, 75, 50 or 25 points, depending on which of your 4 guesses is right.</li><li>Country colours, from red to light green, show how close you are.</li><li>Your pin scores 200 within 1 km, 100 within 25 km, then 1 point less for each further 25 km.</li><li>Get all three right (pin within 25 km) to double the round.</li><li>Then you can bet points on the year it was finished: within 10 years pays ×10, 20 ×8, 30 ×6, 40 ×4, 50 ×2. Further off, you lose the bet.</li></ul><button id="begin">Okay</button></div>`;
+  app.innerHTML=`<div class="pad scroll"><h2>How to play</h2><ul style="padding-left:20px"><li>See a building, close the photo, then tap the globe where you think it is. There are 3 rounds.</li><li>Within 1 km scores 200. Within 25 km scores 100, then 1 point less for each further 25 km.</li><li>A hint shows the continent. It costs 50 points, and your score can go below zero.</li><li>Then you can bet points on the year it was finished: within 10 years pays ×10, 20 ×8, 30 ×6, 40 ×4, 50 ×2. Further off, you lose the bet.</li></ul><button id="begin">Okay</button></div>`;
   $('#begin').onclick=start;
 }
 async function start(){
-  const again=$('#again');again.disabled=true;KEY='guesswhere-stages-'+day+'-'+run;game=load(KEY,{results:[]});rounds=[];
+  const again=$('#again');again.disabled=true;KEY='guesswhere-neon-'+day+'-'+run;game=load(KEY,{results:[]});rounds=[];
   app.innerHTML='<p class="pad">Finding today’s buildings. This can take a little while…</p>';
   try{
-    if(!countries)countries=(await(await fetch('https://cdn.jsdelivr.net/gh/nvkelso/natural-earth-vector@v5.1.2/geojson/ne_50m_admin_0_countries.geojson')).json()).features;
     const saved=load(KEY+'-rounds');
     if(saved){rounds=saved.rounds;Object.assign(INFO,saved.info)}
     else{
@@ -131,7 +134,7 @@ async function start(){
   }catch{again.disabled=false;app.innerHTML=`<div class="pad"><p>Couldn’t load from Wikipedia. Check your connection and try again.</p><p><small>${esc(lastError||'No suitable building found')}</small></p><button onclick="location.reload()">Try again</button></div>`;return}
   game.results.length<3?photo():summary();
 }
-const total=()=>game.results.reduce((s,r)=>s+r.pts,0);
+const total=()=>game.results.reduce((s,r)=>s+r.pts,0)-50*(game.hints||[]).length;
 const status=()=>$('#status').textContent=`${Math.min(game.results.length+1,3)} of 3, ${total()} pts`;
 
 function photo(){
@@ -153,87 +156,113 @@ function locate(p,maxKm){
   for(const f of countries)for(const g of polys(f))for(const q of g[0]){const k=km2(p,q);if(k<d){d=k;best={f,g}}}
   return best;
 }
-// closest distance between two countries, so neighbours count as close
-function gapKm(a,b){
-  const thin=f=>{const all=polys(f).flatMap(g=>g[0]),n=Math.ceil(all.length/400);return all.filter((_,i)=>i%n==0)};
-  const B=thin(b);let d=Infinity;
-  for(const p of thin(a))for(const q of B)d=Math.min(d,d3.geoDistance(p,q));
-  return d*6371;
-}
-const heat=km=>km<300?['#8ee08e','very close']:km<1500?['#ffd93d','warm']:km<3500?['#ff9a9a','far']:['#d7261e','very far'];
-const WORTH=[100,75,50,25];
 function bounds(points,near){
   const xs=[],ys=[];for(const[x,y]of points){xs.push(x+360*Math.round((near-x)/360));ys.push(y)}
   const lo=a=>a.reduce((m,v)=>Math.min(m,v)),hi=a=>a.reduce((m,v)=>Math.max(m,v));
   return[[lo(xs),lo(ys)],[hi(xs),hi(ys)]];
 }
 
+// beam, explosion and arc, drawn on their own layer above the globe
+function effects(m){
+  const cv=$('#fx'),c=cv.getContext('2d');let beam=null,arc=null;
+  const clamp=v=>Math.max(0,Math.min(1,v));
+  const line=(x1,y1,x2,y2,w,color,a)=>{c.globalAlpha=a;c.strokeStyle=color;c.lineWidth=w;c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke()};
+  function drawBeam(now){
+    const t=(now-beam.t0)/1000,{x,y}=m.project(beam.at);
+    const rise=clamp(t/.3),fade=clamp((1.7-t)/.5),top=y-190*(1-Math.pow(1-rise,3));
+    for(const[w,color,a]of[[26,'#5dff9a',.18],[12,'#5dff9a',.45],[4,'#c9ffdd',1]])line(x,y,x,top,w,color,a*fade);
+    const ring=clamp(t/.9);
+    c.globalAlpha=1-ring;c.strokeStyle='#5dff9a';c.lineWidth=3;c.beginPath();c.ellipse(x,y,8+48*ring,(8+48*ring)*.4,0,0,7);c.stroke();
+    const boom=(t-.3)/1.1;
+    if(beam.bull&&boom>0&&boom<1){
+      const out=1-Math.pow(1-boom,3),bx=x,by=y-70;
+      c.globalAlpha=clamp(1-boom*4);c.fillStyle='#fff';c.beginPath();c.arc(bx,by,8+40*out,0,7);c.fill();
+      for(let i=0;i<36;i++){
+        const a=i/36*Math.PI*2,far=(i%3+2)*28,fall=60*boom*boom;
+        const at=k=>[bx+Math.cos(a)*far*k,by+Math.sin(a)*far*k+fall];
+        line(...at(out*.6),...at(out),3.5,['#5dff9a','#ffe45c','#ff3ea5'][i%3],1-boom);
+      }
+    }
+    if(t>1.8)beam=null;
+  }
+  function drawArc(now){
+    const k=clamp((now-arc.t0)/1300);if(!k)return;
+    const centre=m.getCenter().toArray(),a=m.project(arc.from),b=m.project(arc.to);
+    const lift=Math.min(150,Math.hypot(a.x-b.x,a.y-b.y)*.35+30);
+    let prev=null,head=null;
+    c.lineCap='round';
+    for(let i=0;i<=80*k;i++){
+      const p=arc.path(i/80);
+      if(d3.geoDistance(p,centre)>1.5){prev=null;continue} // round the back of the globe
+      const q=m.project(p),pt=[q.x,q.y-Math.sin(Math.PI*i/80)*lift];
+      if(prev){line(...prev,...pt,9,'#2ee6ff',.25);line(...prev,...pt,3,'#e9fdff',1)}
+      prev=head=pt;
+    }
+    if(head&&k<1){c.globalAlpha=1;c.fillStyle='#fff';c.beginPath();c.arc(...head,6,0,7);c.fill()}
+  }
+  function frame(now){
+    if(m!==map||!cv.isConnected)return;
+    const d=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;
+    if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d)}
+    c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,w,h);c.lineCap='round';
+    if(arc)drawArc(now);
+    if(beam)drawBeam(now);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  return{
+    beam:(at,bull)=>beam={at,bull,t0:performance.now()},
+    arc:(from,to,delay)=>arc={from,to,path:d3.geoInterpolate(from,to),t0:performance.now()+delay}
+  };
+}
 function globe(b){
   if(map)map.remove();
-  app.innerHTML=`<div class="stage"><div id="globe"></div></div><div class="pad"><p id="msg">Loading the globe…</p><button id="act" hidden>Next</button></div>`;
+  const i=game.results.length;game.hints=game.hints||[];
+  app.innerHTML=`<div class="stage"><div id="globe"></div><canvas id="fx" aria-hidden="true"></canvas></div><div class="pad"><p id="msg">Tap to drop your pin. Within 1 km scores 200.</p><p id="clue" aria-live="polite"></p><button id="hint">Continent hint, 50 points</button><button id="act" hidden>Next</button></div>`;
   const m=map=new maplibregl.Map({container:'globe',center:[Math.random()*360-180,20],zoom:.8,maxZoom:17,dragRotate:false,pitchWithRotate:false,attributionControl:{compact:true},
     style:{version:8,projection:{type:'globe'},
       sources:{sat:{type:'raster',tileSize:256,maxzoom:18,tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}},
       layers:[{id:'space',type:'background',paint:{'background-color':'#0a2a52'}},{id:'sat',type:'raster',source:'sat'}]}});
   m.touchZoomRotate.disableRotation();
-  const target=locate(b.at,Infinity),region=target.f.properties.SUBREGION;
-  let stage='wait',tries=0,lit=[];
-  const got={region:0,country:0};
-  const shape=(fs,color)=>fs.map(f=>({type:'Feature',properties:{color},geometry:f.geometry}));
-  const paint=list=>m.getSource('hl').setData({type:'FeatureCollection',features:list});
-  const say=(note='')=>{$('#msg').innerHTML=`${note?`<b>${note}</b><br>`:''}${stage=='city'?'Now drop your pin on the building. Within 1 km scores 200.':`Which ${stage}? Guess ${tries+1} of 4, worth ${WORTH[tries]} points.`}`};
-  const mark=(at,cls)=>{const el=document.createElement('div');el.className=cls;el.innerHTML='<i></i>';return new maplibregl.Marker({element:el}).setLngLat(at).addTo(m)};
-  m.on('load',()=>{
-    const all={type:'FeatureCollection',features:countries};
-    m.addSource('all',{type:'geojson',data:all});m.addSource('hl',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
-    m.addLayer({id:'hl',type:'fill',source:'hl',paint:{'fill-color':['get','color'],'fill-opacity':.6}});
-    m.addLayer({id:'borders',type:'line',source:'all',paint:{'line-color':'#ffffff99','line-width':.7}});
-    stage='region';say();
-  });
+  const fx=effects(m);
+  let guessed=false;
+  const hint=$('#hint');
+  async function showHint(){
+    hint.disabled=true;hint.textContent='Finding the continent…';
+    try{
+      if(!countries){const r=await fetch('https://cdn.jsdelivr.net/gh/nvkelso/natural-earth-vector@v5.1.2/geojson/ne_50m_admin_0_countries.geojson');if(!r.ok)throw 0;countries=(await r.json()).features}
+      if(m!==map||guessed||!$('#globe'))return; // too late to help, so no charge
+      let c=locate(b.at,Infinity).f.properties.CONTINENT;
+      if(c=='Europe'&&b.at[0]<-35&&b.at[1]<30)c='South America'; // French Guiana is filed with France
+      if(c.startsWith('Seven'))c='an ocean island, on no continent';
+      if(!game.hints.includes(i)){game.hints.push(i);save(KEY,game)}
+      $('#clue').textContent=`Hint: ${c}`;hint.hidden=true;
+      $('#status').textContent=`${i+1} of 3, ${total()} pts`;
+    }catch{hint.disabled=false;hint.textContent='Hint didn’t load. Tap to retry'}
+  }
+  hint.onclick=showHint;
+  if(game.hints.includes(i))showHint();
+  const mark=(at,cls)=>{const el=document.createElement('div');el.className=cls;el.innerHTML='<i></i>';new maplibregl.Marker({element:el}).setLngLat(at).addTo(m)};
   m.on('click',e=>{
     const back=m.project(e.lngLat);
-    if(stage=='wait'||stage=='done'||Math.hypot(back.x-e.point.x,back.y-e.point.y)>8)return;
+    if(guessed||Math.hypot(back.x-e.point.x,back.y-e.point.y)>8)return;
+    guessed=true;hint.hidden=true;
     const p=[e.lngLat.wrap().lng,e.lngLat.lat];
-    if(stage=='city')return finish(p);
-    const hit=locate(p,100);
-    if(!hit)return say('That’s open water. Tap on land.');
-    const flash=mark(p,'beam');setTimeout(()=>flash.remove(),1200);
-    const right=stage=='region'?hit.f.properties.SUBREGION==region:hit.f==target.f;
-    const group=stage=='region'?countries.filter(f=>f.properties.SUBREGION==hit.f.properties.SUBREGION):[hit.f];
-    const name=stage=='region'?hit.f.properties.SUBREGION:hit.f.properties.NAME;
-    let color='#1fae4b',word='';
-    if(!right){[color,word]=stage=='region'?['#d7261e','wrong']:heat(gapKm(hit.f,target.f))}
-    lit=lit.concat(shape(group,color));
-    if(right){got[stage]=WORTH[tries];paint(lit);return advance(`${name} is right! +${WORTH[tries]}`)}
-    paint(lit);tries++;
-    if(tries<4)return say(`${name}: ${word}.`);
-    const answer=stage=='region'?countries.filter(f=>f.properties.SUBREGION==region):[target.f];
-    paint(lit.concat(shape(answer,'#1fae4b')));
-    advance(`Out of guesses. It was ${stage=='region'?region:target.f.properties.NAME}.`);
+    const bull=cityScore(p,b.at).km<=1;
+    mark(p,'pin guess');fx.beam(p,bull);
+    setTimeout(()=>{if(m===map&&$('#globe'))finish(p)},bull?1500:1000);
   });
-  // zoom in on the answer, clear the colours, start the next stage
-  function advance(note){
-    const was=stage;stage='wait';$('#msg').innerHTML=`<b>${note}</b>`;
-    const pts=was=='region'?countries.filter(f=>f.properties.SUBREGION==region).flatMap(f=>polys(f).flatMap(g=>g[0])).filter(q=>km2(q,b.at)<4500):target.g[0];
-    m.fitBounds(bounds(pts.length?pts:target.g[0],b.at[0]),{padding:24,maxZoom:6,duration:1400});
-    setTimeout(()=>{if(m!==map||!$('#globe'))return;paint([]);lit=[];tries=0;stage=was=='region'?'country':'city';say(note)},2400);
-  }
   function finish(guess){
-    stage='done';
-    const {points:city,km}=cityScore(guess,b.at);
-    const dbl=got.region>0&&got.country>0&&km<=25,sum=(got.region+got.country+city)*(dbl?2:1);
-    game.results.push({name:b.title,km:Math.round(km),pts:sum});save(KEY,game);status();
+    const{points,km}=cityScore(guess,b.at);
+    game.results.push({name:b.title,km:Math.round(km),pts:points});save(KEY,game);
     $('#status').textContent=`${game.results.length} of 3, ${total()} pts`;
     const far=km<=1?`${Math.round(km*1000)} m`:`${Math.round(km).toLocaleString()} km`;
-    $('#msg').innerHTML=`<b style="font-size:28px">${sum} points</b><br>Region ${got.region}, country ${got.country}, pin ${city}${dbl?', all doubled!':''}<br>${far} from ${esc(b.title)}.`;
+    $('#msg').innerHTML=`<b class="score">${points} points</b><br>${km<=1?'Within 1 km, so double points! ':''}${far} from ${esc(b.title)}.`;
     const btn=$('#act'),r=game.results.at(-1);
-    btn.textContent=sum?'Bet on the year':'Read its story';btn.hidden=false;
+    btn.textContent=points?'Bet on the year':'Read its story';btn.hidden=false;
     btn.onclick=()=>r.pts?wager(b,r):reveal(b,r);
-    mark(guess,'pin beam');mark(b.at,'pin answer');
-    const step=d3.geoInterpolate(guess,b.at);let prev=guess[0];
-    const line=Array.from({length:65},(_,i)=>{const[x,y]=step(i/64);prev=x+360*Math.round((prev-x)/360);return[prev,y]});
-    m.addSource('line',{type:'geojson',data:{type:'Feature',geometry:{type:'LineString',coordinates:line}}});
-    m.addLayer({id:'line',type:'line',source:'line',paint:{'line-color':'#fff','line-width':2.5}});
+    mark(b.at,'pin answer');
+    fx.arc(guess,b.at,1300);
     m.fitBounds(bounds([guess,b.at],b.at[0]),{padding:50,maxZoom:15,duration:1200});
   }
 }
