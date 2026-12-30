@@ -75,7 +75,7 @@ button[aria-pressed=true],.bets button:active{background:#123a48;border-color:va
 window.onerror=m=>{const n=document.getElementById('msg');if(n)n.textContent='Something broke: '+m;const a=document.getElementById('app');if(a&&/^(Loading|Finding)/.test(a.textContent))a.textContent='Something broke: '+m};
 const $=s=>document.querySelector(s),app=$('#app');
 const day=new Date().toISOString().slice(0,10);let KEY='',level='',run=0;try{run=+localStorage.getItem('guesswhere-run')||0}catch{}
-const ORDER=['easy','easy','medium','medium','hard'],N=5,BOARD='guesswhere-board5-'+day;
+const ORDER=['easy','easy','medium','medium','hard'],N=5;
 // average interest, measured as article views over the last 30 days
 const LEVELS={easy:[15000,Infinity,'famous landmarks'],medium:[2000,15000,'fairly well known'],hard:[300,2000,'deep cuts']};
 const TYPES=['Infobox building','Infobox religious building','Infobox museum'];
@@ -323,27 +323,13 @@ function clink(f){
     o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.2);
   }catch{}
 }
-const BETS=[[0,20,'Exact year'],[5,8,'Within 5 years'],[10,4,'Within 10 years'],[25,2,'Within 25 years'],[50,1.4,'Within 50 years'],[100,1.1,'Within 100 years']];
+const BETS=[[100,1.1,'Within 100 years'],[25,2,'Within 25 years'],[5,8,'Within 5 years'],[0,20,'Exact year']];
 function wager(b,r){
-  const stakes=[[Math.min(10,r.pts),'Small'],[Math.ceil(r.pts/4),'¼'],[Math.ceil(r.pts/2),'½'],[r.pts,'All']].filter((x,i,a)=>a.findIndex(y=>y[0]==x[0])==i);
-  let risk=null,win=null;
-  app.innerHTML=`<div class="pad fit"><h2>How close will you get?</h2>
-  <small>1. Pick your stake from this round’s ${r.pts} points</small>
-  <div class="row">${stakes.map(([v,t])=>`<button data-s="${v}" aria-pressed="false">${t==v?v:`${t} · ${v}`}</button>`).join('')}</div>
-  <small>2. Pick one result. Hit it and you get the number shown, miss and you lose the stake.</small>
-  <div class="bets">${BETS.map((x,i)=>`<button data-b="${i}" aria-pressed="false"><span>${x[2]}</span><b></b></button>`).join('')}</div>
-  <button id="lock" disabled></button><button id="skip">Guess without betting</button></div>`;
-  const show=()=>{
-    app.querySelectorAll('[data-s]').forEach(e=>e.setAttribute('aria-pressed',+e.dataset.s===risk));
-    app.querySelectorAll('[data-b]').forEach(e=>{const x=BETS[e.dataset.b];e.setAttribute('aria-pressed',x===win);e.querySelector('b').textContent=risk?`Get ${Math.round(risk*x[1])}`:`${x[1]}×`});
-    const ready=risk&&win;$('#lock').disabled=!ready;
-    $('#lock').textContent=ready?`Bet ${risk} on ${win[2].toLowerCase()}`:'Pick a stake and a result';
-  };
-  app.querySelectorAll('[data-s]').forEach(e=>e.onclick=()=>{risk=+e.dataset.s;clink(600);show()});
-  app.querySelectorAll('[data-b]').forEach(e=>e.onclick=()=>{win=BETS[e.dataset.b];clink(850);show()});
-  $('#lock').onclick=()=>{clink(1400);yearScreen(b,r,risk,win)};
+  app.innerHTML=`<div class="pad fit"><h2>Bet your ${r.pts} points?</h2><small>Tap one. Miss and you lose them.</small>
+  <div class="bets">${BETS.map((x,i)=>`<button data-b="${i}"><span>${x[2]}</span><b>Win +${Math.round(r.pts*x[1])-r.pts}</b></button>`).join('')}</div>
+  <button id="skip">Keep my ${r.pts}</button></div>`;
+  app.querySelectorAll('[data-b]').forEach(e=>e.onclick=()=>{clink(1400);yearScreen(b,r,r.pts,BETS[e.dataset.b])});
   $('#skip').onclick=()=>yearScreen(b,r,0,null);
-  show();
 }
 function yearScreen(b,r,risk,win){
   const year=INFO[b.title][1],clamp=y=>Math.max(1000,Math.min(2026,y));
@@ -406,7 +392,7 @@ function yearScreen(b,r,risk,win){
       if(Math.abs(at-shown)>=Math.max(1,off/25)){shown=at;clink(900)}
       if(t<1)return requestAnimationFrame(roll);
       const miss=off?`${off} year${off>1?'s':''} off`:'Exactly right';
-      const note=`Built ${year}. ${miss}${!risk?'.':hit?`. Bet won: ${risk} became ${paid}.`:`. Bet lost: −${risk}.`}`;
+      const note=`Built ${year}. ${miss}${!risk?'.':hit?`. You won +${paid-risk}.`:`. Bet lost: −${risk}.`}`;
       $('#status').textContent=`${game.results.length} of ${N}, ${total()} pts`;
       $('#foot').innerHTML=`<p class="in">${note}</p><div class="row in"><button id="nx">${game.results.length<N?'Next building':'See my total'}</button><button id="story">Read its story</button></div>`;
       $('#nx').onclick=next;$('#story').onclick=()=>reveal(b,r,note);
@@ -427,24 +413,14 @@ function reveal(b,r,note=''){
 }
 
 function summary(){
-  const board=load(BOARD,[]),fee=50*(game.hints||[]).length,seen=game.tallied;
+  const fee=50*(game.hints||[]).length,seen=game.tallied;
   const rows=game.results.map(r=>[`${esc(r.name)} <small>${r.km.toLocaleString()} km off</small>`,r.pts]);
   if(fee)rows.push(['Continent hints',-fee]);
   $('#status').textContent=day;
   app.innerHTML=`<div class="pad grow"><p class="big" style="text-align:center"><span id="sum" style="display:inline-block">${seen?total():0}</span><small> points</small></p>
   <ul id="tally" style="list-style:none;padding:0">${rows.map(([t,v])=>`<li class="${seen?'on':''}"><span>${t}</span><b>${v>0?'+':''}${v}</b></li>`).join('')}</ul>
-  <h2>Leaderboard</h2>
-  ${game.named?'':'<input id="nm" maxlength="20" placeholder="Your name" value="'+esc(load('guesswhere-name',''))+'"><button id="add">Add my score</button>'}
-  <ol>${board.map(e=>`<li>${esc(e.name)}: ${e.score}</li>`).join('')}</ol>
-  <small>${board.length?'':'No scores yet. '}This prototype’s leaderboard is saved on this device only. To play with friends on one phone, pass it to them.</small>
-  ${game.named?'<button id="pass">New player on this phone</button>':''}</div>`;
+  <p style="text-align:center;margin-top:16px">Percentile today<br><b class="score">100th</b></p></div>`;
   if(!seen)tally(rows);
-  if($('#add'))$('#add').onclick=()=>{
-    const name=$('#nm').value.trim();if(!name)return $('#nm').focus();
-    save('guesswhere-name',name);board.push({name,score:total()});board.sort((a,b)=>b.score-a.score);
-    save(BOARD,board);game.named=true;save(KEY,game);summary();
-  };
-  if($('#pass'))$('#pass').onclick=()=>{game={results:[]};save(KEY,game);photo()};
 }
 function tally(rows){
   const el=$('#sum'),items=document.querySelectorAll('#tally li');let sum=0,i=0;
