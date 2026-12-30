@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Guess where?</title>
-<meta name="claude:search" content="A phone trivia game: look at a photo of a building, then spin and zoom a globe to guess where it stands. Five rounds, scored by distance, with an optional tap-to-answer bet on the year and architect.">
+<meta name="claude:search" content="A phone trivia game: look at a photo of a building, then spin and zoom a globe to guess where it stands. Five rounds, scored by distance, with an an optional bet, placed by popping a bubble, on the year each was finished.">
 <link href="https://fonts.googleapis.com/css2?family=Karla:wght@400;700&family=Tilt+Neon&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#07080d;--ink:#e9f6ff;--dim:#8391a8;--cyan:#2ee6ff;--pink:#ff3ea5;--green:#5dff9a;--pin:#ff3ea5;color-scheme:dark}
@@ -53,6 +53,19 @@ html,body{width:100%;overflow:hidden}body{height:100%}header{flex:none}
 .in{animation:in .7s ease both}.pin.answer i{animation:pop .7s ease-out both}
 @keyframes in{from{opacity:0;transform:translateY(10px)}}@keyframes pop{from{opacity:0;transform:scale(2.6)}}
 @media(prefers-reduced-motion:reduce){.in,.pin.answer i{animation:none}}
+#play{position:absolute;left:50%;top:50%;translate:-50% -50%;width:auto;min-width:180px;padding:18px 34px;font-size:22px;background:#07080dd9;z-index:3}
+.bubbles{flex:1;min-height:0;overflow:auto;display:flex;flex-wrap:wrap;gap:10px;align-content:safe center;justify-content:center;padding:12px}
+.bubbles button{position:relative;flex:none;width:var(--d);height:var(--d);padding:0;border-radius:50%;color:#fff;font-size:21px;border:1px solid #bff6ffaa;background:radial-gradient(circle at 30% 26%,#fff9 0 6%,#2ee6ff33 22%,#2ee6ff0d 60%,#ff3ea555);box-shadow:inset 0 0 14px #2ee6ff66;animation:bob 3.2s ease-in-out infinite alternate}
+.bubbles button:active{background:#2ee6ff44;color:#fff}.bubbles button:disabled{opacity:1}.bubbles.done button{opacity:.15;transition:opacity .4s;animation-play-state:paused}
+.bubbles.done button.popped{opacity:1;animation:burst .6s ease-out forwards}
+.popped i{position:absolute;left:calc(50% - 5px);top:calc(50% - 5px);width:10px;height:10px;border-radius:50%;background:#bff6ff;animation:drop .6s ease-out forwards}
+@keyframes bob{from{translate:0 -5px}to{translate:0 5px}}
+@keyframes burst{30%{scale:1.2}100%{scale:1.5;border-color:transparent;background:transparent;box-shadow:none;color:transparent}}
+@keyframes drop{to{transform:rotate(var(--a)) translateX(calc(var(--d) * .9)) scale(0)}}
+#year{font:64px/1.1 'Tilt Neon',sans-serif;text-align:center;border:1px solid var(--cyan);border-radius:10px;letter-spacing:4px}
+.keys{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.keys button{padding:9px;font-size:22px;box-shadow:none}
+#line{width:100%;height:150px;display:block}
+@media(prefers-reduced-motion:reduce){.bubbles button,.popped i{animation:none!important}}
 </style></head><body>
 <header><h1>Guess where?</h1><span id="status"></span><button id="again">New buildings</button></header>
 <main id="app"><p class="pad">Loading today’s buildings…</p></main>
@@ -73,9 +86,7 @@ const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const esc=s=>s.replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
 let game=load(KEY,{results:[]}),rounds=[];
 
-const INFO={},POOL=[];
-const unesc=s=>s.replace(/&#(\d+);/g,(_,n)=>String.fromCharCode(n));
-const lead=s=>esc(unesc(s).split(/,|;| and | & |\(/)[0].trim());
+const INFO={};
 function rng(seed){let h=2166136261;for(const c of seed)h=Math.imul(h^c.charCodeAt(0),16777619);
   return()=>{h=Math.imul(h^h>>>15,2246822519);h^=h>>>13;return(h>>>0)/4294967296}}
 let lastError='';
@@ -116,7 +127,6 @@ async function building(n){
       const text=d.revisions[0].slots.main.content;
       const who=field(text,'architect|architects');
       const done=field(text,'completion_date|year_completed|completed_date|completed|built|opened_date|opened|open').match(/\b(1\d{3}|20[0-2]\d)\b/);
-      if(who&&done&&who.length<=160)POOL.push([lead(esc(who)),+done[1]]);
       if(!who||who.length>160||!done||field(text,'demolished_date|demolished'))return;
       INFO[p.title]=[esc(who),+done[1],done[1],esc(d.extract||'')+` <a target="_blank" rel="noopener" href="https://en.wikipedia.org/?curid=${p.pageid}">Text and photo from Wikipedia</a>`];
       return{title:p.title,at:[p.coordinates[0].lon,p.coordinates[0].lat],art:`<img alt="Mystery building" src="${p.thumbnail.source}">`};
@@ -128,20 +138,32 @@ async function init(){
   if(!window.d3||!window.maplibregl){app.innerHTML='<p class="pad">The map didn’t load. Close this page and open it again.</p>';return}
   menu();
 }
+const style=()=>({version:8,projection:{type:'globe'},
+  sources:{sat:{type:'raster',tileSize:256,maxzoom:18,tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}},
+  layers:[{id:'space',type:'background',paint:{'background-color':'#0a2a52'}},{id:'sat',type:'raster',source:'sat'}]});
 function menu(){
   $('#status').textContent=day;
-  app.innerHTML=`<div class="pad grow"><h2>How to play</h2><ul style="padding-left:20px"><li>See a building, then tap the globe where you think it is. You can reopen the photo until you guess. There are 5 rounds.</li><li>Within 1 km scores 200. Within 25 km scores 100, then 1 point less for each further 25 km.</li><li>A hint shows the continent. It costs 50 points, and your score can go below zero.</li><li>Then bet some of your points and pick the year and architect from 4 choices each. One right doubles the bet, both right pays 10×, neither loses it.</li></ul></div><div class="pad"><button id="begin">Play</button></div>`;
-  $('#begin').onclick=start;
+  app.innerHTML='<div class="stage"><div id="globe"></div><button id="play">Play</button></div>';
+  const m=map=new maplibregl.Map({container:'globe',center:[0,20],zoom:1.2,interactive:false,attributionControl:{compact:true},style:style()});
+  let last=performance.now();
+  const spin=now=>{
+    if(m!==map||!$('#play'))return;
+    const c=m.getCenter();m.setCenter([c.lng+Math.min(now-last,50)*.006,c.lat]);last=now;
+    requestAnimationFrame(spin);
+  };
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches)requestAnimationFrame(spin);
+  $('#play').onclick=start;
 }
 async function start(){
-  const again=$('#again');again.disabled=true;KEY='guesswhere-neon5-'+day+'-'+run;game=load(KEY,{results:[]});rounds=[];POOL.length=0;
-  app.innerHTML='<p class="pad">Finding today’s buildings. This can take a little while…</p>';
+  const again=$('#again');again.disabled=true;KEY='guesswhere-neon5-'+day+'-'+run;game=load(KEY,{results:[]});rounds=[];
+  const say=t=>{const p=$('#play');if(p){p.textContent=t;p.disabled=true}else app.innerHTML=`<p class="pad">${t}</p>`};
+  say('Loading…');
   try{
     const saved=load(KEY+'-rounds');
-    if(saved){rounds=saved.rounds;Object.assign(INFO,saved.info);POOL.push(...saved.pool)}
+    if(saved){rounds=saved.rounds;Object.assign(INFO,saved.info)}
     else{
-      for(let n=0;n<N;n++){app.innerHTML=`<p class="pad">Finding building ${n+1} of ${N}…</p>`;const b=await building(n);if(!b)throw 0;rounds.push(b)}
-      save(KEY+'-rounds',{rounds,info:INFO,pool:POOL});
+      for(let n=0;n<N;n++){say(`Finding building ${n+1} of ${N}…`);const b=await building(n);if(!b)throw 0;rounds.push(b)}
+      save(KEY+'-rounds',{rounds,info:INFO});
     }
     again.disabled=false;
   }catch{again.disabled=false;app.innerHTML=`<div class="pad"><p>Couldn’t load from Wikipedia. Check your connection and try again.</p><p><small>${esc(lastError||'No suitable building found')}</small></p><button onclick="location.reload()">Try again</button></div>`;return}
@@ -234,9 +256,7 @@ function globe(b){
   const i=game.results.length;game.hints=game.hints||[];
   app.innerHTML=`<div class="stage"><div id="globe"></div><canvas id="fx" aria-hidden="true"></canvas><button id="peekbtn">Photo</button><button id="peek" aria-label="Back to the globe" hidden>${b.art}</button></div><div class="pad dock"><p id="msg">Tap to drop your pin. Within 1 km scores 200.</p><p id="clue" aria-live="polite"></p><button id="hint">Continent hint, 50 points</button><button id="act" hidden>Next</button></div>`;
   const m=map=new maplibregl.Map({container:'globe',center:[Math.random()*360-180,20],zoom:.8,maxZoom:17,dragRotate:false,pitchWithRotate:false,attributionControl:{compact:true},
-    style:{version:8,projection:{type:'globe'},
-      sources:{sat:{type:'raster',tileSize:256,maxzoom:18,tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}},
-      layers:[{id:'space',type:'background',paint:{'background-color':'#0a2a52'}},{id:'sat',type:'raster',source:'sat'}]}});
+    style:style()});
   m.touchZoomRotate.disableRotation();
   const fx=effects(m),peek=$('#peek');
   $('#peekbtn').onclick=()=>peek.hidden=false;peek.onclick=()=>peek.hidden=true;
@@ -282,7 +302,7 @@ function globe(b){
       $('#status').textContent=`${game.results.length} of ${N}, ${total()} pts`;
       $('#msg').innerHTML=`<b class="score">${points} points</b><br>${km<=1?'Within 1 km, so double points! ':''}${far} from ${esc(b.title)}.`;
       $('#msg').className='in';
-      btn.textContent=points?'Bet on it':'Read its story';btn.hidden=false;btn.className='in';
+      btn.textContent=points?'Bet on the year':'Read its story';btn.hidden=false;btn.className='in';
       btn.onclick=()=>r.pts?wager(b,r):reveal(b,r);
     },calm?300:3200);
   }
@@ -292,37 +312,66 @@ function cityScore(guess,at){
   return{km,points:km<=1?200:Math.max(0,Math.min(100,101-Math.ceil(km/25)))};
 }
 
-function options(b){
-  const[who,year]=INFO[b.title],rnd=rng(day+b.title);
-  const mix=a=>{for(let i=a.length-1;i>0;i--){const j=rnd()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-  const gap=year<1700?60:year<1900?25:12;
-  let below=rnd()*4|0;below=Math.max(below,3-Math.floor((2026-year)/gap));
-  const years=[0,1,2,3].map(i=>year+(i-below)*gap);
-  const right=lead(who),spare=year<1750?['Christopher Wren','Andrea Palladio','Gian Lorenzo Bernini','Balthasar Neumann','Filippo Brunelleschi']:year<1920?['John Nash','Karl Friedrich Schinkel','Charles Garnier','George Gilbert Scott','H. H. Richardson','Victor Horta']:['Le Corbusier','Frank Lloyd Wright','Oscar Niemeyer','Zaha Hadid','Norman Foster','Kenzo Tange','Alvar Aalto'];
-  const near=POOL.filter(p=>Math.abs(p[1]-year)<=40).map(p=>p[0]);
-  const wrong=[...new Set([...mix(near),...mix(spare)])].filter(n=>n&&!who.includes(n)&&!n.includes(right)).slice(0,3);
-  return{years,right,names:mix([right,...wrong])};
-}
 function wager(b,r){
-  const{years,right,names}=options(b),stakes=[...new Set([.25,.5,1].map(f=>Math.ceil(r.pts*f)))];
-  const pick={};
-  const chips=(k,list,label,cls='')=>`<div class="opts ${cls}" role="group" aria-label="${label}">${list.map(v=>`<button data-k="${k}" data-v="${v}" aria-pressed="false">${v}</button>`).join('')}</div>`;
-  app.innerHTML=`<div class="pad fit"><div class="shot">${b.art}</div><h2>${esc(b.title)}</h2>
-  <small>Bet how many of your ${r.pts} points? One right pays 2×, both pay 10×.</small>${chips('bet',stakes,'Points to bet','three')}
-  <small>Year finished</small>${chips('year',years,'Year finished')}
-  <small>Architect</small>${chips('who',names,'Architect')}
-  <div class="opts"><button id="skip">Keep my points</button><button id="ok" disabled>Place bet</button></div></div>`;
-  app.querySelectorAll('[data-k]').forEach(el=>el.onclick=()=>{
-    pick[el.dataset.k]=el.textContent;
-    app.querySelectorAll(`[data-k="${el.dataset.k}"]`).forEach(o=>o.setAttribute('aria-pressed',o===el));
-    $('#ok').disabled=!(pick.bet&&pick.year&&pick.who);
-  });
+  const stakes=[...new Set([.05,.1,.15,.2,.25,.33,.4,.5,.6,.7,.75,.8,.9,1].map(f=>Math.max(1,Math.round(r.pts*f))))];
+  app.innerHTML=`<div class="pad"><h2>Pop your bet</h2><small>You have ${r.pts} points from this round. Exact year 8×, within 5 years 4×, within 10 2×, within 25 you get it back.</small></div>
+  <div class="bubbles">${stakes.map((v,i)=>`<button style="--d:${Math.round(62+38*v/r.pts)}px;animation-delay:-${(i*.73%3).toFixed(2)}s">${v}</button>`).join('')}</div>
+  <div class="pad"><button id="skip">Keep all ${r.pts}</button></div>`;
+  const box=$('.bubbles');
   $('#skip').onclick=()=>reveal(b,r);
+  box.querySelectorAll('button').forEach(el=>el.onclick=()=>{
+    const risk=parseInt(el.textContent);
+    box.querySelectorAll('button').forEach(o=>o.disabled=true);$('#skip').disabled=true;
+    box.classList.add('done');el.classList.add('popped');
+    for(let k=0;k<12;k++){const d=document.createElement('i');d.style.setProperty('--a',k*30+'deg');el.append(d)}
+    navigator.vibrate?.(15);
+    setTimeout(()=>{if(box.isConnected)yearPad(b,r,risk)},750);
+  });
+}
+function yearPad(b,r,risk){
+  let typed='';
+  app.innerHTML=`<div class="pad fit"><div class="shot">${b.art}</div><h2>When was ${esc(b.title)} finished?</h2><small>${risk} points riding on it</small>
+  <div id="year" aria-live="polite">----</div>
+  <div class="keys">${[1,2,3,4,5,6,7,8,9,'⌫',0].map(k=>`<button data-k="${k}">${k}</button>`).join('')}<button id="ok" disabled>Submit</button></div></div>`;
+  app.querySelectorAll('[data-k]').forEach(el=>el.onclick=()=>{
+    const k=el.dataset.k;
+    typed=k=='⌫'?typed.slice(0,-1):(typed+k).slice(0,4);
+    $('#year').textContent=typed||'----';
+    $('#ok').disabled=!(typed.length>=3&&+typed<=2026);
+  });
   $('#ok').onclick=()=>{
-    const risk=Number(pick.bet),yr=Number(pick.year)===INFO[b.title][1],ar=pick.who===unesc(right),m=[0,2,10][yr+ar];
-    r.pts+=risk*m-risk;save(KEY,game);
-    reveal(b,r,`Year ${yr?'right':'wrong'}, architect ${ar?'right':'wrong'}: ${m?`your ${risk} became ${risk*m}.`:`you lost the ${risk} you bet.`}`);
+    const guess=+typed,off=Math.abs(guess-INFO[b.title][1]),x=off==0?8:off<=5?4:off<=10?2:off<=25?1:0;
+    r.pts+=risk*x-risk;save(KEY,game);
+    const miss=off?`${off} year${off>1?'s':''} off`:'Exactly right';
+    timeline(b,r,guess,`${miss}: ${x>1?`your ${risk} became ${risk*x}.`:x?`you keep your ${risk}.`:`you lost the ${risk} you bet.`}`);
   };
+}
+function timeline(b,r,guess,note){
+  const year=INFO[b.title][1];
+  app.innerHTML=`<div class="pad grow" style="justify-content:center;text-align:center"><p class="big" id="now">${guess}</p><canvas id="line" aria-hidden="true"></canvas><p id="verdict" style="min-height:3em"></p></div><div class="pad"><button id="nx" style="visibility:hidden">Read its story</button></div>`;
+  const cv=$('#line'),c=cv.getContext('2d'),d=devicePixelRatio||1,w=cv.clientWidth,h=150;
+  cv.width=w*d;cv.height=h*d;c.scale(d,d);
+  const ms=matchMedia('(prefers-reduced-motion:reduce)').matches?1:Math.min(4200,1800+Math.abs(year-guess)*12),t0=performance.now();
+  $('#nx').onclick=()=>reveal(b,r,note);
+  const frame=now=>{
+    if(!cv.isConnected)return;
+    const t=Math.min(1,(now-t0)/ms),at=guess+(year-guess)*(1-Math.pow(1-t,3)),X=y=>w/2+(y-at)*9;
+    c.clearRect(0,0,w,h);c.textAlign='center';c.font='14px Karla,sans-serif';
+    for(let y=Math.floor(at-w/18)-1;y<=at+w/18+1;y++){
+      const major=y%10==0;
+      c.fillStyle=major?'#e9f6ff':'#8391a8';c.fillRect(X(y),70-(major?22:y%5?8:14),major?2:1,(major?22:y%5?8:14)*2);
+      if(major)c.fillText(y,X(y),118);
+    }
+    c.fillStyle='#5dff9a';c.fillRect(X(guess)-2,30,4,80);c.fillText('You',X(guess),20);
+    if(t==1){c.fillStyle='#ff3ea5';c.fillText('Built',X(year),140)}
+    c.fillStyle='#2ee6ff';c.fillRect(w/2-1,28,2,84);
+    $('#now').textContent=Math.round(at);
+    if(t<1)return requestAnimationFrame(frame);
+    $('#verdict').textContent=note;$('#verdict').className='in';
+    $('#status').textContent=`${game.results.length} of ${N}, ${total()} pts`;
+    $('#nx').style.visibility='visible';
+  };
+  requestAnimationFrame(frame);
 }
 function reveal(b,r,note=''){
   const[who,,when,story]=INFO[b.title];
