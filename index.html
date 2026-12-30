@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Guess where?</title>
-<meta name="claude:search" content="A phone trivia game: look at a photo of a building, then spin and zoom a globe to guess where it stands. Three rounds, scored by distance, with an optional bet on the year each was finished.">
+<meta name="claude:search" content="A phone trivia game: look at a photo of a building, then spin and zoom a globe to guess where it stands. Five rounds, scored by distance, with an optional tap-to-answer bet on the year and architect.">
 <link href="https://fonts.googleapis.com/css2?family=Karla:wght@400;700&family=Tilt+Neon&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#07080d;--ink:#e9f6ff;--dim:#8391a8;--cyan:#2ee6ff;--pink:#ff3ea5;--green:#5dff9a;--pin:#ff3ea5;color-scheme:dark}
@@ -43,6 +43,16 @@ ol{padding-left:22px}li{padding:5px 0;border-bottom:1px solid #1d2233}
 .pin i{display:block;width:16px;height:16px;border-radius:50%;border:2.5px solid #fff;background:var(--pin);box-shadow:0 0 10px var(--pin)}
 .guess i{background:var(--green);box-shadow:0 0 12px var(--green)}.answer i{background:var(--pink);box-shadow:0 0 10px var(--pink)}
 .stage #fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+html,body{width:100%;overflow:hidden}body{height:100%}header{flex:none}
+.grow{flex:1;min-height:0;overflow:auto}.fit{flex:1;min-height:0;gap:8px}.fit .shot{flex:1;min-height:60px;position:relative}.fit .shot img{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:contain}
+.fit h2{font-size:18px}.opts{display:grid;grid-template-columns:1fr 1fr;gap:6px}.opts.three{grid-template-columns:1fr 1fr 1fr}
+.opts button{padding:9px 6px;font-size:15px;line-height:1.2;box-shadow:none;border-color:#2a3146;color:var(--ink)}.opts button[aria-pressed=true],.opts button:active{background:var(--cyan);border-color:var(--cyan);color:var(--bg)}
+.dock{flex:none;height:170px;justify-content:flex-end}
+#peekbtn{position:absolute;top:8px;left:8px;width:auto;padding:8px 14px;z-index:3;background:var(--bg)}
+#peek{position:absolute;inset:0;height:100%;z-index:4;background:var(--bg);padding:8px;border:0;border-radius:0}#peek img{width:100%;height:100%;object-fit:contain}
+.in{animation:in .7s ease both}.pin.answer i{animation:pop .7s ease-out both}
+@keyframes in{from{opacity:0;transform:translateY(10px)}}@keyframes pop{from{opacity:0;transform:scale(2.6)}}
+@media(prefers-reduced-motion:reduce){.in,.pin.answer i{animation:none}}
 </style></head><body>
 <header><h1>Guess where?</h1><span id="status"></span><button id="again">New buildings</button></header>
 <main id="app"><p class="pad">Loading today’s buildings…</p></main>
@@ -53,7 +63,7 @@ ol{padding-left:22px}li{padding:5px 0;border-bottom:1px solid #1d2233}
 window.onerror=m=>{const n=document.getElementById('msg');if(n)n.textContent='Something broke: '+m;const a=document.getElementById('app');if(a&&/^(Loading|Finding)/.test(a.textContent))a.textContent='Something broke: '+m};
 const $=s=>document.querySelector(s),app=$('#app');
 const day=new Date().toISOString().slice(0,10);let KEY='',level='',run=0;try{run=+localStorage.getItem('guesswhere-run')||0}catch{}
-const ORDER=['easy','medium','hard'],BOARD='guesswhere-board3-'+day;
+const ORDER=['easy','easy','medium','medium','hard'],N=5,BOARD='guesswhere-board5-'+day;
 // average interest, measured as article views over the last 30 days
 const LEVELS={easy:[15000,Infinity,'famous landmarks'],medium:[2000,15000,'fairly well known'],hard:[300,2000,'deep cuts']};
 const TYPES=['Infobox building','Infobox religious building','Infobox museum'];
@@ -63,7 +73,9 @@ const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const esc=s=>s.replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
 let game=load(KEY,{results:[]}),rounds=[];
 
-const INFO={};
+const INFO={},POOL=[];
+const unesc=s=>s.replace(/&#(\d+);/g,(_,n)=>String.fromCharCode(n));
+const lead=s=>esc(unesc(s).split(/,|;| and | & |\(/)[0].trim());
 function rng(seed){let h=2166136261;for(const c of seed)h=Math.imul(h^c.charCodeAt(0),16777619);
   return()=>{h=Math.imul(h^h>>>15,2246822519);h^=h>>>13;return(h>>>0)/4294967296}}
 let lastError='';
@@ -104,6 +116,7 @@ async function building(n){
       const text=d.revisions[0].slots.main.content;
       const who=field(text,'architect|architects');
       const done=field(text,'completion_date|year_completed|completed_date|completed|built|opened_date|opened|open').match(/\b(1\d{3}|20[0-2]\d)\b/);
+      if(who&&done&&who.length<=160)POOL.push([lead(esc(who)),+done[1]]);
       if(!who||who.length>160||!done||field(text,'demolished_date|demolished'))return;
       INFO[p.title]=[esc(who),+done[1],done[1],esc(d.extract||'')+` <a target="_blank" rel="noopener" href="https://en.wikipedia.org/?curid=${p.pageid}">Text and photo from Wikipedia</a>`];
       return{title:p.title,at:[p.coordinates[0].lon,p.coordinates[0].lat],art:`<img alt="Mystery building" src="${p.thumbnail.source}">`};
@@ -117,25 +130,25 @@ async function init(){
 }
 function menu(){
   $('#status').textContent=day;
-  app.innerHTML=`<div class="pad scroll"><h2>How to play</h2><ul style="padding-left:20px"><li>See a building, close the photo, then tap the globe where you think it is. There are 3 rounds.</li><li>Within 1 km scores 200. Within 25 km scores 100, then 1 point less for each further 25 km.</li><li>A hint shows the continent. It costs 50 points, and your score can go below zero.</li><li>Then you can bet points on the year it was finished: within 10 years pays ×10, 20 ×8, 30 ×6, 40 ×4, 50 ×2. Further off, you lose the bet.</li></ul><button id="begin">Okay</button></div>`;
+  app.innerHTML=`<div class="pad grow"><h2>How to play</h2><ul style="padding-left:20px"><li>See a building, then tap the globe where you think it is. You can reopen the photo until you guess. There are 5 rounds.</li><li>Within 1 km scores 200. Within 25 km scores 100, then 1 point less for each further 25 km.</li><li>A hint shows the continent. It costs 50 points, and your score can go below zero.</li><li>Then bet some of your points and pick the year and architect from 4 choices each. One right doubles the bet, both right pays 10×, neither loses it.</li></ul></div><div class="pad"><button id="begin">Play</button></div>`;
   $('#begin').onclick=start;
 }
 async function start(){
-  const again=$('#again');again.disabled=true;KEY='guesswhere-neon-'+day+'-'+run;game=load(KEY,{results:[]});rounds=[];
+  const again=$('#again');again.disabled=true;KEY='guesswhere-neon5-'+day+'-'+run;game=load(KEY,{results:[]});rounds=[];POOL.length=0;
   app.innerHTML='<p class="pad">Finding today’s buildings. This can take a little while…</p>';
   try{
     const saved=load(KEY+'-rounds');
-    if(saved){rounds=saved.rounds;Object.assign(INFO,saved.info)}
+    if(saved){rounds=saved.rounds;Object.assign(INFO,saved.info);POOL.push(...saved.pool)}
     else{
-      for(let n=0;n<3;n++){app.innerHTML=`<p class="pad">Finding building ${n+1} of 3…</p>`;const b=await building(n);if(!b)throw 0;rounds.push(b)}
-      save(KEY+'-rounds',{rounds,info:INFO});
+      for(let n=0;n<N;n++){app.innerHTML=`<p class="pad">Finding building ${n+1} of ${N}…</p>`;const b=await building(n);if(!b)throw 0;rounds.push(b)}
+      save(KEY+'-rounds',{rounds,info:INFO,pool:POOL});
     }
     again.disabled=false;
   }catch{again.disabled=false;app.innerHTML=`<div class="pad"><p>Couldn’t load from Wikipedia. Check your connection and try again.</p><p><small>${esc(lastError||'No suitable building found')}</small></p><button onclick="location.reload()">Try again</button></div>`;return}
-  game.results.length<3?photo():summary();
+  game.results.length<N?photo():summary();
 }
 const total=()=>game.results.reduce((s,r)=>s+r.pts,0)-50*(game.hints||[]).length;
-const status=()=>$('#status').textContent=`${Math.min(game.results.length+1,3)} of 3, ${total()} pts`;
+const status=()=>$('#status').textContent=`${Math.min(game.results.length+1,N)} of ${N}, ${total()} pts`;
 
 function photo(){
   status();const b=rounds[game.results.length];
@@ -163,19 +176,20 @@ function bounds(points,near){
 }
 
 // beam, explosion and arc, drawn on their own layer above the globe
+const ease=t=>(1-Math.cos(Math.PI*t))/2;
 function effects(m){
   const cv=$('#fx'),c=cv.getContext('2d');let beam=null,arc=null;
   const clamp=v=>Math.max(0,Math.min(1,v));
   const line=(x1,y1,x2,y2,w,color,a)=>{c.globalAlpha=a;c.strokeStyle=color;c.lineWidth=w;c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke()};
   function drawBeam(now){
     const t=(now-beam.t0)/1000,{x,y}=m.project(beam.at);
-    const rise=clamp(t/.3),fade=clamp((1.7-t)/.5),top=y-190*(1-Math.pow(1-rise,3));
-    for(const[w,color,a]of[[26,'#5dff9a',.18],[12,'#5dff9a',.45],[4,'#c9ffdd',1]])line(x,y,x,top,w,color,a*fade);
+    const rise=ease(clamp(t/.6)),fade=ease(clamp((1.8-t)/.8)),top=y-55*rise;
+    for(const[w,color,a]of[[14,'#5dff9a',.18],[7,'#5dff9a',.45],[2.5,'#c9ffdd',1]])line(x,y,x,top,w,color,a*fade);
     const ring=clamp(t/.9);
     c.globalAlpha=1-ring;c.strokeStyle='#5dff9a';c.lineWidth=3;c.beginPath();c.ellipse(x,y,8+48*ring,(8+48*ring)*.4,0,0,7);c.stroke();
     const boom=(t-.3)/1.1;
     if(beam.bull&&boom>0&&boom<1){
-      const out=1-Math.pow(1-boom,3),bx=x,by=y-70;
+      const out=1-Math.pow(1-boom,3),bx=x,by=y-35;
       c.globalAlpha=clamp(1-boom*4);c.fillStyle='#fff';c.beginPath();c.arc(bx,by,8+40*out,0,7);c.fill();
       for(let i=0;i<36;i++){
         const a=i/36*Math.PI*2,far=(i%3+2)*28,fall=60*boom*boom;
@@ -186,18 +200,18 @@ function effects(m){
     if(t>1.8)beam=null;
   }
   function drawArc(now){
-    const k=clamp((now-arc.t0)/1300);if(!k)return;
+    const k=ease(clamp((now-arc.t0)/2700));if(!k)return;
     const centre=m.getCenter().toArray(),a=m.project(arc.from),b=m.project(arc.to);
     const lift=Math.min(150,Math.hypot(a.x-b.x,a.y-b.y)*.35+30);
-    let prev=null,head=null;
-    c.lineCap='round';
-    for(let i=0;i<=80*k;i++){
-      const p=arc.path(i/80);
-      if(d3.geoDistance(p,centre)>1.5){prev=null;continue} // round the back of the globe
-      const q=m.project(p),pt=[q.x,q.y-Math.sin(Math.PI*i/80)*lift];
-      if(prev){line(...prev,...pt,9,'#2ee6ff',.25);line(...prev,...pt,3,'#e9fdff',1)}
-      prev=head=pt;
+    const at=f=>{const p=arc.path(f);if(d3.geoDistance(p,centre)>1.5)return null;const q=m.project(p);return[q.x,q.y-Math.sin(Math.PI*f)*lift]};
+    c.lineCap=c.lineJoin='round';
+    for(const[w,color,alpha]of[[9,'#2ee6ff',.25],[3,'#e9fdff',1]]){
+      c.globalAlpha=alpha;c.strokeStyle=color;c.lineWidth=w;c.beginPath();
+      let pen=false;
+      for(let i=0;i<=160;i++){const pt=at(Math.min(i/160,k));if(!pt)pen=false;else{pen?c.lineTo(...pt):c.moveTo(...pt);pen=true}if(i/160>=k)break}
+      c.stroke();
     }
+    const head=at(k);
     if(head&&k<1){c.globalAlpha=1;c.fillStyle='#fff';c.beginPath();c.arc(...head,6,0,7);c.fill()}
   }
   function frame(now){
@@ -218,13 +232,14 @@ function effects(m){
 function globe(b){
   if(map)map.remove();
   const i=game.results.length;game.hints=game.hints||[];
-  app.innerHTML=`<div class="stage"><div id="globe"></div><canvas id="fx" aria-hidden="true"></canvas></div><div class="pad"><p id="msg">Tap to drop your pin. Within 1 km scores 200.</p><p id="clue" aria-live="polite"></p><button id="hint">Continent hint, 50 points</button><button id="act" hidden>Next</button></div>`;
+  app.innerHTML=`<div class="stage"><div id="globe"></div><canvas id="fx" aria-hidden="true"></canvas><button id="peekbtn">Photo</button><button id="peek" aria-label="Back to the globe" hidden>${b.art}</button></div><div class="pad dock"><p id="msg">Tap to drop your pin. Within 1 km scores 200.</p><p id="clue" aria-live="polite"></p><button id="hint">Continent hint, 50 points</button><button id="act" hidden>Next</button></div>`;
   const m=map=new maplibregl.Map({container:'globe',center:[Math.random()*360-180,20],zoom:.8,maxZoom:17,dragRotate:false,pitchWithRotate:false,attributionControl:{compact:true},
     style:{version:8,projection:{type:'globe'},
       sources:{sat:{type:'raster',tileSize:256,maxzoom:18,tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}},
       layers:[{id:'space',type:'background',paint:{'background-color':'#0a2a52'}},{id:'sat',type:'raster',source:'sat'}]}});
   m.touchZoomRotate.disableRotation();
-  const fx=effects(m);
+  const fx=effects(m),peek=$('#peek');
+  $('#peekbtn').onclick=()=>peek.hidden=false;peek.onclick=()=>peek.hidden=true;
   let guessed=false;
   const hint=$('#hint');
   async function showHint(){
@@ -237,7 +252,7 @@ function globe(b){
       if(c.startsWith('Seven'))c='an ocean island, on no continent';
       if(!game.hints.includes(i)){game.hints.push(i);save(KEY,game)}
       $('#clue').textContent=`Hint: ${c}`;hint.hidden=true;
-      $('#status').textContent=`${i+1} of 3, ${total()} pts`;
+      $('#status').textContent=`${i+1} of ${N}, ${total()} pts`;
     }catch{hint.disabled=false;hint.textContent='Hint didn’t load. Tap to retry'}
   }
   hint.onclick=showHint;
@@ -246,24 +261,30 @@ function globe(b){
   m.on('click',e=>{
     const back=m.project(e.lngLat);
     if(guessed||Math.hypot(back.x-e.point.x,back.y-e.point.y)>8)return;
-    guessed=true;hint.hidden=true;
+    guessed=true;hint.hidden=true;$('#peekbtn').hidden=true;$('#clue').textContent='';
     const p=[e.lngLat.wrap().lng,e.lngLat.lat];
     const bull=cityScore(p,b.at).km<=1;
     mark(p,'pin guess');fx.beam(p,bull);
-    setTimeout(()=>{if(m===map&&$('#globe'))finish(p)},bull?1500:1000);
+    finish(p);
   });
   function finish(guess){
     const{points,km}=cityScore(guess,b.at);
     game.results.push({name:b.title,km:Math.round(km),pts:points});save(KEY,game);
-    $('#status').textContent=`${game.results.length} of 3, ${total()} pts`;
     const far=km<=1?`${Math.round(km*1000)} m`:`${Math.round(km).toLocaleString()} km`;
-    $('#msg').innerHTML=`<b class="score">${points} points</b><br>${km<=1?'Within 1 km, so double points! ':''}${far} from ${esc(b.title)}.`;
     const btn=$('#act'),r=game.results.at(-1);
-    btn.textContent=points?'Bet on the year':'Read its story';btn.hidden=false;
-    btn.onclick=()=>r.pts?wager(b,r):reveal(b,r);
-    mark(b.at,'pin answer');
-    fx.arc(guess,b.at,1300);
-    m.fitBounds(bounds([guess,b.at],b.at[0]),{padding:50,maxZoom:15,duration:1200});
+    $('#msg').textContent='Finding it…';
+    const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+    m.fitBounds(bounds([guess,b.at],b.at[0]),{padding:60,maxZoom:15,duration:3200,linear:true,easing:ease});
+    fx.arc(guess,b.at,calm?0:300);
+    setTimeout(()=>{
+      if(m!==map||!btn.isConnected)return;
+      mark(b.at,'pin answer');
+      $('#status').textContent=`${game.results.length} of ${N}, ${total()} pts`;
+      $('#msg').innerHTML=`<b class="score">${points} points</b><br>${km<=1?'Within 1 km, so double points! ':''}${far} from ${esc(b.title)}.`;
+      $('#msg').className='in';
+      btn.textContent=points?'Bet on it':'Read its story';btn.hidden=false;btn.className='in';
+      btn.onclick=()=>r.pts?wager(b,r):reveal(b,r);
+    },calm?300:3200);
   }
 }
 function cityScore(guess,at){
@@ -271,46 +292,61 @@ function cityScore(guess,at){
   return{km,points:km<=1?200:Math.max(0,Math.min(100,101-Math.ceil(km/25)))};
 }
 
-const MULT=[[10,10],[20,8],[30,6],[40,4],[50,2]];
+function options(b){
+  const[who,year]=INFO[b.title],rnd=rng(day+b.title);
+  const mix=a=>{for(let i=a.length-1;i>0;i--){const j=rnd()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+  const gap=year<1700?60:year<1900?25:12;
+  let below=rnd()*4|0;below=Math.max(below,3-Math.floor((2026-year)/gap));
+  const years=[0,1,2,3].map(i=>year+(i-below)*gap);
+  const right=lead(who),spare=year<1750?['Christopher Wren','Andrea Palladio','Gian Lorenzo Bernini','Balthasar Neumann','Filippo Brunelleschi']:year<1920?['John Nash','Karl Friedrich Schinkel','Charles Garnier','George Gilbert Scott','H. H. Richardson','Victor Horta']:['Le Corbusier','Frank Lloyd Wright','Oscar Niemeyer','Zaha Hadid','Norman Foster','Kenzo Tange','Alvar Aalto'];
+  const near=POOL.filter(p=>Math.abs(p[1]-year)<=40).map(p=>p[0]);
+  const wrong=[...new Set([...mix(near),...mix(spare)])].filter(n=>n&&!who.includes(n)&&!n.includes(right)).slice(0,3);
+  return{years,right,names:mix([right,...wrong])};
+}
 function wager(b,r){
-  app.innerHTML=`<div class="pad scroll"><div class="shot">${b.art}</div><h2>What year was the ${esc(b.title)} finished?</h2>
-  <p>You won ${r.pts} points. Risk some of them on the year.</p>
-  <label for="bet">Risking <b id="amt"></b> points</label><input id="bet" type="range" min="1" max="${r.pts}" value="${Math.ceil(r.pts/4)}">
-  <input id="yr" type="number" inputmode="numeric" placeholder="Year (AD)" aria-label="Year finished">
-  <p><small>Within 10 years ×10, 20 years ×8, 30 years ×6, 40 years ×4, 50 years ×2. Further off, you lose what you risked.</small></p>
-  <button id="ok">Place bet</button><button id="skip">Keep my ${r.pts} points</button></div>`;
-  const bet=$('#bet'),show=()=>$('#amt').textContent=bet.value;show();bet.oninput=show;
+  const{years,right,names}=options(b),stakes=[...new Set([.25,.5,1].map(f=>Math.ceil(r.pts*f)))];
+  const pick={};
+  const chips=(k,list,label,cls='')=>`<div class="opts ${cls}" role="group" aria-label="${label}">${list.map(v=>`<button data-k="${k}" data-v="${v}" aria-pressed="false">${v}</button>`).join('')}</div>`;
+  app.innerHTML=`<div class="pad fit"><div class="shot">${b.art}</div><h2>${esc(b.title)}</h2>
+  <small>Bet how many of your ${r.pts} points? One right pays 2×, both pay 10×.</small>${chips('bet',stakes,'Points to bet','three')}
+  <small>Year finished</small>${chips('year',years,'Year finished')}
+  <small>Architect</small>${chips('who',names,'Architect')}
+  <div class="opts"><button id="skip">Keep my points</button><button id="ok" disabled>Place bet</button></div></div>`;
+  app.querySelectorAll('[data-k]').forEach(el=>el.onclick=()=>{
+    pick[el.dataset.k]=el.textContent;
+    app.querySelectorAll(`[data-k="${el.dataset.k}"]`).forEach(o=>o.setAttribute('aria-pressed',o===el));
+    $('#ok').disabled=!(pick.bet&&pick.year&&pick.who);
+  });
   $('#skip').onclick=()=>reveal(b,r);
   $('#ok').onclick=()=>{
-    const y=Number($('#yr').value);if(!Number.isInteger(y)||y<1||y>2026)return $('#yr').focus();
-    const off=Math.abs(y-INFO[b.title][1]),m=(MULT.find(x=>off<=x[0])||[0,0])[1],risk=Number(bet.value);
+    const risk=Number(pick.bet),yr=Number(pick.year)===INFO[b.title][1],ar=pick.who===unesc(right),m=[0,2,10][yr+ar];
     r.pts+=risk*m-risk;save(KEY,game);
-    reveal(b,r,m?`${off} years off: your ${risk} became ${risk*m}.`:`${off} years off: you lost the ${risk} you risked.`);
+    reveal(b,r,`Year ${yr?'right':'wrong'}, architect ${ar?'right':'wrong'}: ${m?`your ${risk} became ${risk*m}.`:`you lost the ${risk} you bet.`}`);
   };
 }
 function reveal(b,r,note=''){
   const[who,,when,story]=INFO[b.title];
-  $('#status').textContent=`${game.results.length} of 3, ${total()} pts`;
-  app.innerHTML=`<div class="pad scroll">${note?`<p><b>${note}</b></p>`:''}<h2>${esc(b.title)}</h2>
+  $('#status').textContent=`${game.results.length} of ${N}, ${total()} pts`;
+  app.innerHTML=`<div class="pad grow in">${note?`<p><b>${note}</b></p>`:''}<h2>${esc(b.title)}</h2>
   <p><b>Architect:</b> ${who}</p><p><b>Year:</b> ${when}</p><p>${story}</p>
-  <p>This round: ${r.pts} points.</p>
-  <button id="nx">${game.results.length<3?'Next building':'See my total'}</button></div>`;
-  $('#nx').onclick=()=>game.results.length<3?photo():summary();
+  <p>This round: ${r.pts} points.</p></div>
+  <div class="pad"><button id="nx">${game.results.length<N?'Next building':'See my total'}</button></div>`;
+  $('#nx').onclick=()=>game.results.length<N?photo():summary();
 }
 
 function summary(){
   const board=load(BOARD,[]);
   $('#status').textContent=day;
-  app.innerHTML=`<div class="pad scroll"><p class="big">${total()}<small> points</small></p>
+  app.innerHTML=`<div class="pad grow"><p class="big">${total()}<small> points</small></p>
   <ul style="list-style:none;padding:0">${game.results.map(r=>`<li>${esc(r.name)}: ${r.pts} pts, ${r.km.toLocaleString()} km off</li>`).join('')}</ul>
   <h2>Leaderboard</h2>
-  ${game.named?'':'<input id="nm" maxlength="20" placeholder="Your name"><button id="add">Add my score</button>'}
+  ${game.named?'':'<input id="nm" maxlength="20" placeholder="Your name" value="'+esc(load('guesswhere-name',''))+'"><button id="add">Add my score</button>'}
   <ol>${board.map(e=>`<li>${esc(e.name)}: ${e.score}</li>`).join('')}</ol>
   <small>${board.length?'':'No scores yet. '}This prototype’s leaderboard is saved on this device only. To play with friends on one phone, pass it to them.</small>
   ${game.named?'<button id="pass">New player on this phone</button>':''}</div>`;
   if($('#add'))$('#add').onclick=()=>{
     const name=$('#nm').value.trim();if(!name)return $('#nm').focus();
-    board.push({name,score:total()});board.sort((a,b)=>b.score-a.score);
+    save('guesswhere-name',name);board.push({name,score:total()});board.sort((a,b)=>b.score-a.score);
     save(BOARD,board);game.named=true;save(KEY,game);summary();
   };
   if($('#pass'))$('#pass').onclick=()=>{game={results:[]};save(KEY,game);photo()};
