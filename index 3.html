@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Guess where?</title>
+<meta name="claude:search" content="A phone trivia game: look at a photo of a building, then spin and zoom a globe to guess where it stands. Five rounds, scored by distance, with an an optional bet, on how close you will get, on the year each was finished, guessed by dragging a timeline.">
+<link href="https://fonts.googleapis.com/css2?family=Karla:wght@400;700&family=Tilt+Neon&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#07080d;--ink:#e9f6ff;--dim:#8391a8;--cyan:#2ee6ff;--pink:#ff3ea5;--green:#5dff9a;--pin:#ff3ea5;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{height:100dvh;background:var(--bg);color:var(--ink);font:16px/1.45 Karla,system-ui,sans-serif;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+[hidden]{display:none!important}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--pink);box-shadow:0 0 10px #ff3ea566}
+h1,h2,.big,.score{font-family:'Tilt Neon',Futura,sans-serif;font-weight:400}
+h1{font-size:25px;color:#fff;text-shadow:0 0 4px var(--pink),0 0 12px var(--pink)}
+h2{font-size:23px}
+#status{color:var(--cyan);font-size:14px;font-variant-numeric:tabular-nums}
+main{flex:1;display:flex;flex-direction:column;min-height:0}
+.pad{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.scroll{overflow:auto}
+.photo{position:relative;flex:1;min-height:0;margin:14px 14px 0;border:1px solid var(--cyan);border-radius:8px;box-shadow:0 0 12px #2ee6ff55}
+.photo img{position:absolute;top:6px;left:6px;width:calc(100% - 12px);height:calc(100% - 12px);object-fit:contain}
+.shot{flex:none}.shot img{display:block;width:100%;max-height:34vh;object-fit:contain}
+.stage{flex:1;min-height:0;position:relative;overflow:hidden}
+.stage #globe{position:absolute;inset:0;background:#02030a}
+button{font:700 17px Karla,system-ui,sans-serif;padding:14px;width:100%;background:transparent;color:var(--cyan);border:1px solid var(--cyan);border-radius:8px;box-shadow:0 0 10px #2ee6ff55,inset 0 0 10px #2ee6ff22}
+button:active{background:var(--cyan);color:var(--bg)}
+button:disabled{opacity:.4}
+button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#hint{color:var(--pink);border-color:var(--pink);box-shadow:0 0 10px #ff3ea555}
+#again{width:auto;padding:6px 10px;font-size:13px;color:var(--dim);border-color:#2a3146;box-shadow:none}
+#go{position:absolute;top:8px;right:8px;width:36px;height:36px;padding:0;border-radius:50%;font-size:22px;line-height:1;z-index:1;background:var(--bg)}
+a{color:var(--cyan)}
+small{color:var(--dim)}
+.big{font-size:64px;color:var(--green);text-shadow:0 0 14px #5dff9a99}
+.score{font-size:32px;color:var(--green);text-shadow:0 0 12px #5dff9a99}
+#clue{color:var(--pink)}#clue:empty{display:none}
+input{font:inherit;padding:12px;border:1px solid #2a3146;border-radius:8px;background:#0e111b;color:inherit;width:100%;accent-color:var(--cyan)}
+ol{padding-left:22px}li{padding:5px 0;border-bottom:1px solid #1d2233}
+#rules{position:fixed;inset:0;background:#000c;display:flex;align-items:flex-end;padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px));z-index:5}
+#rules>div{background:var(--bg);border:1px solid var(--pink);border-radius:12px;box-shadow:0 0 16px #ff3ea555;padding:18px;display:flex;flex-direction:column;gap:12px;max-height:100%;overflow:auto;width:100%}
+#rules ul{padding-left:20px}
+.pin i{display:block;width:16px;height:16px;border-radius:50%;border:2.5px solid #fff;background:var(--pin);box-shadow:0 0 10px var(--pin)}
+.guess i{background:var(--green);box-shadow:0 0 12px var(--green)}.answer i{background:var(--pink);box-shadow:0 0 10px var(--pink)}
+.stage #fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+html,body{width:100%;overflow:hidden}body{height:100%}header{flex:none}
+.grow{flex:1;min-height:0;overflow:auto}.fit{flex:1;min-height:0;gap:8px}.fit .shot{flex:1;min-height:60px;position:relative}.fit .shot img{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:contain}
+.fit h2{font-size:18px}.opts{display:grid;grid-template-columns:1fr 1fr;gap:6px}.opts.three{grid-template-columns:1fr 1fr 1fr}
+.opts button{padding:9px 6px;font-size:15px;line-height:1.2;box-shadow:none;border-color:#2a3146;color:var(--ink)}.opts button[aria-pressed=true],.opts button:active{background:var(--cyan);border-color:var(--cyan);color:var(--bg)}
+.dock{flex:none;height:170px;justify-content:flex-end}
+#peekbtn{position:absolute;top:8px;left:8px;width:auto;padding:8px 14px;z-index:3;background:var(--bg)}
+#peek{position:absolute;inset:0;height:100%;z-index:4;background:var(--bg);padding:8px;border:0;border-radius:0}#peek img{width:100%;height:100%;object-fit:contain}
+.in{animation:in .7s ease both}.pin.answer i{animation:pop .7s ease-out both}
+@keyframes in{from{opacity:0;transform:translateY(10px)}}@keyframes pop{from{opacity:0;transform:scale(2.6)}}
+@media(prefers-reduced-motion:reduce){.in,.pin.answer i{animation:none}}
+#play{position:absolute;left:50%;top:50%;translate:-50% -50%;width:auto;min-width:180px;padding:18px 34px;font-size:22px;background:#07080dd9;z-index:3}
+.center{text-align:center}.center .big{line-height:1}
+#line{width:100%;height:110px;flex:none;display:block;touch-action:none;cursor:grab}
+#foot{height:104px;flex:none;display:flex;flex-direction:column;gap:8px;justify-content:flex-end}
+.row{display:flex;gap:8px}.row button{padding:12px 4px}
+.bets{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px}
+.bets button{flex:1;min-height:42px;padding:4px 14px;display:flex;justify-content:space-between;align-items:center;color:var(--ink);border-color:#2a3146;box-shadow:none}
+.bets b{color:var(--green);font-size:21px}
+button[aria-pressed=true],.bets button:active{background:#123a48;border-color:var(--cyan);color:#fff}
+#tally li{display:flex;justify-content:space-between;gap:10px;opacity:0;transform:translateX(-20px);transition:.35s}#tally li.on{opacity:1;transform:none}
+.done{animation:bump .5s ease-out}@keyframes bump{40%{scale:1.25}}
+.bit{position:fixed;width:8px;height:12px;pointer-events:none;z-index:9}
+</style></head><body>
+<header><h1>Guess where?</h1><span id="status"></span><button id="again">New buildings</button></header>
+<main id="app"><p class="pad">Loading today’s buildings…</p></main>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script>
+window.onerror=m=>{const n=document.getElementById('msg');if(n)n.textContent='Something broke: '+m;const a=document.getElementById('app');if(a&&/^(Loading|Finding)/.test(a.textContent))a.textContent='Something broke: '+m};
+const $=s=>document.querySelector(s),app=$('#app');
+const day=new Date().toISOString().slice(0,10);let KEY='',level='',run=0;try{run=+localStorage.getItem('guesswhere-run')||0}catch{}
+const ORDER=['easy','easy','medium','medium','hard'],N=5;
+// average interest, measured as article views over the last 30 days
+const LEVELS={easy:[15000,Infinity,'famous landmarks'],medium:[2000,15000,'fairly well known'],hard:[300,2000,'deep cuts']};
+const TYPES=['Infobox building','Infobox religious building','Infobox museum'];
+const BANDS={easy:[0,450],medium:[500,4000],hard:[4000,9950]};
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const esc=s=>s.replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+let game=load(KEY,{results:[]}),rounds=[];
+
+const INFO={};
+function rng(seed){let h=2166136261;for(const c of seed)h=Math.imul(h^c.charCodeAt(0),16777619);
+  return()=>{h=Math.imul(h^h>>>15,2246822519);h^=h>>>13;return(h>>>0)/4294967296}}
+let lastError='';
+async function api(q){
+  const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),12000);
+  try{
+    const r=await fetch('https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&'+new URLSearchParams(q),{signal:stop.signal});
+    if(!r.ok)throw new Error('Wikipedia replied '+r.status);
+    const data=await r.json();
+    if(data.error)throw new Error(data.error.info||data.error.code);
+    return data;
+  }catch(e){lastError=e.name=='AbortError'?'Wikipedia took too long to reply':e.message;throw e}
+  finally{clearTimeout(timer)}
+}
+function field(text,names){
+  const m=text.match(new RegExp('\\|[ \\t]*(?:'+names+')[ \\t]*=([\\s\\S]*?)(?=\\n\\s*\\|[^\\n=\\[{]*=|\\n\\}\\})','i'));
+  if(!m)return'';
+  return m[1].replace(/<!--[\s\S]*?-->|<ref[^>]*\/>|<ref[\s\S]*?<\/ref>/g,'')
+    .replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g,'$1')
+    .replace(/<br\s*\/?>|\n\s*\*|\*/gi,'|').replace(/\{\{[^|{}]*\|?|\}\}|<[^>]*>|''+/g,'')
+    .split('|').map(x=>x.trim()).filter(x=>x&&!/^\w+\s*=/.test(x)).join(', ');
+}
+async function building(n){
+  level=ORDER[n];
+  const rnd=rng(day+':'+run+':'+n),[min,max]=LEVELS[level];
+  for(const began=Date.now();Date.now()-began<45000;){
+    // the pool: the 10,000 most linked-to articles of each type, 30,000 in all
+    const search='hastemplate:"'+TYPES[rnd()*3|0]+'"';
+    const [from,to]=BANDS[level],offset=from+(rnd()*(to-from)|0);
+    let res;try{res=await api({generator:'search',gsrsearch:search,gsrlimit:50,gsroffset:offset,gsrsort:'incoming_links_desc',prop:'pageimages|coordinates',piprop:'thumbnail',pithumbsize:1000,pilimit:50,colimit:'max'})}catch{await new Promise(r=>setTimeout(r,1500));continue}
+    const ok=(res.query?.pages||[]).filter(p=>p.coordinates&&p.thumbnail&&/\.jpe?g/i.test(p.thumbnail.source)&&!/map|plan|logo|drawing|render|engraving|painting/i.test(decodeURIComponent(p.thumbnail.source))&&!rounds.some(r=>r.title==p.title)).sort((a,b)=>a.pageid-b.pageid);
+    const picks=[];
+    while(picks.length<5&&ok.length)picks.push(ok.splice(rnd()*ok.length|0,1)[0]);
+    const found=await Promise.all(picks.map(async p=>{try{
+      const d=(await api({pageids:p.pageid,prop:'revisions|extracts|pageviews',pvipdays:30,rvprop:'content',rvslots:'main',exintro:1,explaintext:1,exsentences:3})).query.pages[0];
+      const views=Object.values(d.pageviews||{}).reduce((a,v)=>a+(v||0),0);
+      if(views<min||views>=max)return;
+      const text=d.revisions[0].slots.main.content;
+      const who=field(text,'architect|architects');
+      const done=field(text,'completion_date|year_completed|completed_date|completed|built|opened_date|opened|open').match(/\b(1\d{3}|20[0-2]\d)\b/);
+      if(!who||who.length>160||!done||field(text,'demolished_date|demolished'))return;
+      INFO[p.title]=[esc(who),+done[1],done[1],esc(d.extract||'')+` <a target="_blank" rel="noopener" href="https://en.wikipedia.org/?curid=${p.pageid}">Text and photo from Wikipedia</a>`];
+      return{title:p.title,at:[p.coordinates[0].lon,p.coordinates[0].lat],art:`<img alt="Mystery building" src="${p.thumbnail.source}">`};
+    }catch{}}));
+    const hit=found.find(Boolean);if(hit)return hit;
+  }
+}
+// instant path: pick from the data/ files; falls back to live Wikipedia if the file is missing
+async function fromFile(){
+  try{
+    const get=async path=>{const res=await fetch(path);if(!res.ok)throw 0;return res.json()};
+    const counts=await get('data/index.json');
+    const files=await Promise.all(ORDER.map((lv,n)=>get(`data/${lv}-${rng(day+':file:'+run+':'+n)()*counts[lv]|0}.json`)));
+    ORDER.forEach((lv,n)=>{
+      const pool=files[n].filter(x=>!rounds.some(r=>r.title==x[0]));
+      const[title,lon,lat,img,who,year,story,id]=pool[rng(day+':'+run+':'+n)()*pool.length|0];
+      INFO[title]=[esc(who||'Not listed'),year,String(year),esc(story)+` <a target="_blank" rel="noopener" href="https://en.wikipedia.org/?curid=${id}">Text and photo from Wikipedia</a>`];
+      rounds.push({title,at:[lon,lat],art:`<img alt="Mystery building" src="${esc(img)}">`});
+      new Image().src=img;
+    });
+    save(KEY+'-rounds',{rounds,info:INFO});
+    return true;
+  }catch{rounds=[];return false}
+}
+async function init(){
+  if(!window.d3||!window.maplibregl){app.innerHTML='<p class="pad">The map didn’t load. Close this page and open it again.</p>';return}
+  menu();
+}
+const style=()=>({version:8,projection:{type:'globe'},
+  sources:{sat:{type:'raster',tileSize:256,maxzoom:18,tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],attribution:'Imagery © Esri, Maxar, Earthstar Geographics'}},
+  layers:[{id:'space',type:'background',paint:{'background-color':'#0a2a52'}},{id:'sat',type:'raster',source:'sat'}]});
+function menu(){
+  $('#status').textContent=day;
+  app.innerHTML='<div class="stage"><div id="globe"></div><button id="play">Play</button></div>';
+  const m=map=new maplibregl.Map({container:'globe',center:[0,20],zoom:1.2,interactive:false,attributionControl:{compact:true},style:style()});
+  let last=performance.now();
+  const spin=now=>{
+    if(m!==map||!$('#play'))return;
+    const c=m.getCenter();m.setCenter([c.lng+Math.min(now-last,50)*.006,c.lat]);last=now;
+    requestAnimationFrame(spin);
+  };
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches)requestAnimationFrame(spin);
+  $('#play').onclick=start;
+}
+async function start(){
+  const again=$('#again');again.disabled=true;KEY='guesswhere-neon5-'+day+'-'+run;game=load(KEY,{results:[]});rounds=[];
+  const say=t=>{const p=$('#play');if(p){p.textContent=t;p.disabled=true}else app.innerHTML=`<p class="pad">${t}</p>`};
+  say('Loading…');
+  try{
+    const saved=load(KEY+'-rounds');
+    if(saved){rounds=saved.rounds;Object.assign(INFO,saved.info)}
+    else if(!await fromFile()){
+      for(let n=0;n<N;n++){say(`Finding building ${n+1} of ${N}…`);const b=await building(n);if(!b)throw 0;rounds.push(b)}
+      save(KEY+'-rounds',{rounds,info:INFO});
+    }
+    again.disabled=false;
+  }catch{again.disabled=false;app.innerHTML=`<div class="pad"><p>Couldn’t load from Wikipedia. Check your connection and try again.</p><p><small>${esc(lastError||'No suitable building found')}</small></p><button onclick="location.reload()">Try again</button></div>`;return}
+  game.results.length<N?photo():summary();
+}
+const total=()=>game.results.reduce((s,r)=>s+r.pts,0)-50*(game.hints||[]).length;
+const status=()=>$('#status').textContent=`${Math.min(game.results.length+1,N)} of ${N}, ${total()} pts`;
+
+function photo(){
+  status();const b=rounds[game.results.length];
+  app.innerHTML=`<div class="photo">${b.art}<button id="go" aria-label="Close photo and show the globe">×</button></div><div class="pad"><small>Round ${game.results.length+1}</small></div>`;
+  $('#go').onclick=()=>globe(b);
+}
+
+let map,countries;
+const rad=Math.PI/180;
+const polys=f=>f.geometry.type=='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates;
+function inRing([x,y],r){let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const[a,b]=r[i],[d,e]=r[j];if((b>y)!=(e>y)&&x<(d-a)*(y-b)/(e-b)+a)c=!c}return c}
+const inPoly=(p,g)=>inRing(p,g[0])&&!g.slice(1).some(h=>inRing(p,h));
+const km2=(a,b)=>d3.geoDistance(a,b)*6371;
+// the country and polygon at a point; near a coast, take the closest within maxKm
+function locate(p,maxKm){
+  for(const f of countries)for(const g of polys(f))if(inPoly(p,g))return{f,g};
+  let best=null,d=maxKm;
+  for(const f of countries)for(const g of polys(f))for(const q of g[0]){const k=km2(p,q);if(k<d){d=k;best={f,g}}}
+  return best;
+}
+function bounds(points,near){
+  const xs=[],ys=[];for(const[x,y]of points){xs.push(x+360*Math.round((near-x)/360));ys.push(y)}
+  const lo=a=>a.reduce((m,v)=>Math.min(m,v)),hi=a=>a.reduce((m,v)=>Math.max(m,v));
+  return[[lo(xs),lo(ys)],[hi(xs),hi(ys)]];
+}
+
+// beam, explosion and arc, drawn on their own layer above the globe
+const ease=t=>(1-Math.cos(Math.PI*t))/2;
+function effects(m){
+  const cv=$('#fx'),c=cv.getContext('2d');let beam=null,arc=null;
+  const clamp=v=>Math.max(0,Math.min(1,v));
+  const line=(x1,y1,x2,y2,w,color,a)=>{c.globalAlpha=a;c.strokeStyle=color;c.lineWidth=w;c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke()};
+  function drawBeam(now){
+    const t=(now-beam.t0)/1000,{x,y}=m.project(beam.at);
+    const rise=ease(clamp(t/.6)),fade=ease(clamp((1.8-t)/.8)),top=y-55*rise;
+    for(const[w,color,a]of[[14,'#5dff9a',.18],[7,'#5dff9a',.45],[2.5,'#c9ffdd',1]])line(x,y,x,top,w,color,a*fade);
+    const ring=clamp(t/.9);
+    c.globalAlpha=1-ring;c.strokeStyle='#5dff9a';c.lineWidth=3;c.beginPath();c.ellipse(x,y,8+48*ring,(8+48*ring)*.4,0,0,7);c.stroke();
+    const boom=(t-.3)/1.1;
+    if(beam.bull&&boom>0&&boom<1){
+      const out=1-Math.pow(1-boom,3),bx=x,by=y-35;
+      c.globalAlpha=clamp(1-boom*4);c.fillStyle='#fff';c.beginPath();c.arc(bx,by,8+40*out,0,7);c.fill();
+      for(let i=0;i<36;i++){
+        const a=i/36*Math.PI*2,far=(i%3+2)*28,fall=60*boom*boom;
+        const at=k=>[bx+Math.cos(a)*far*k,by+Math.sin(a)*far*k+fall];
+        line(...at(out*.6),...at(out),3.5,['#5dff9a','#ffe45c','#ff3ea5'][i%3],1-boom);
+      }
+    }
+    if(t>1.8)beam=null;
+  }
+  function drawArc(now){
+    const k=ease(clamp((now-arc.t0)/2700));if(!k)return;
+    const centre=m.getCenter().toArray(),a=m.project(arc.from),b=m.project(arc.to);
+    const lift=Math.min(150,Math.hypot(a.x-b.x,a.y-b.y)*.35+30);
+    const at=f=>{const p=arc.path(f);if(d3.geoDistance(p,centre)>1.5)return null;const q=m.project(p);return[q.x,q.y-Math.sin(Math.PI*f)*lift]};
+    c.lineCap=c.lineJoin='round';
+    for(const[w,color,alpha]of[[9,'#2ee6ff',.25],[3,'#e9fdff',1]]){
+      c.globalAlpha=alpha;c.strokeStyle=color;c.lineWidth=w;c.beginPath();
+      let pen=false;
+      for(let i=0;i<=160;i++){const pt=at(Math.min(i/160,k));if(!pt)pen=false;else{pen?c.lineTo(...pt):c.moveTo(...pt);pen=true}if(i/160>=k)break}
+      c.stroke();
+    }
+    const head=at(k);
+    if(head&&k<1){c.globalAlpha=1;c.fillStyle='#fff';c.beginPath();c.arc(...head,6,0,7);c.fill()}
+  }
+  function frame(now){
+    if(m!==map||!cv.isConnected)return;
+    const d=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;
+    if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d)}
+    c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,w,h);c.lineCap='round';
+    if(arc)drawArc(now);
+    if(beam)drawBeam(now);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  return{
+    beam:(at,bull)=>beam={at,bull,t0:performance.now()},
+    arc:(from,to,delay)=>arc={from,to,path:d3.geoInterpolate(from,to),t0:performance.now()+delay}
+  };
+}
+function globe(b){
+  if(map)map.remove();
+  const i=game.results.length;game.hints=game.hints||[];
+  app.innerHTML=`<div class="stage"><div id="globe"></div><canvas id="fx" aria-hidden="true"></canvas><button id="peekbtn">Photo</button><button id="peek" aria-label="Back to the globe" hidden>${b.art}</button></div><div class="pad dock"><p id="msg">Tap to drop your pin. Within 1 km scores 200.</p><p id="clue" aria-live="polite"></p><button id="hint">Continent hint, 50 points</button><div class="row"><button id="act" hidden>Next</button><button id="story" hidden>Read its story</button></div></div>`;
+  const m=map=new maplibregl.Map({container:'globe',center:[Math.random()*360-180,20],zoom:.8,maxZoom:17,dragRotate:false,pitchWithRotate:false,attributionControl:{compact:true},
+    style:style()});
+  m.touchZoomRotate.disableRotation();
+  const fx=effects(m),peek=$('#peek');
+  $('#peekbtn').onclick=()=>peek.hidden=false;peek.onclick=()=>peek.hidden=true;
+  let guessed=false;
+  const hint=$('#hint');
+  async function showHint(){
+    hint.disabled=true;hint.textContent='Finding the continent…';
+    try{
+      if(!countries){const r=await fetch('https://cdn.jsdelivr.net/gh/nvkelso/natural-earth-vector@v5.1.2/geojson/ne_50m_admin_0_countries.geojson');if(!r.ok)throw 0;countries=(await r.json()).features}
+      if(m!==map||guessed||!$('#globe'))return; // too late to help, so no charge
+      let c=locate(b.at,Infinity).f.properties.CONTINENT;
+      if(c=='Europe'&&b.at[0]<-35&&b.at[1]<30)c='South America'; // French Guiana is filed with France
+      if(c.startsWith('Seven'))c='an ocean island, on no continent';
+      if(!game.hints.includes(i)){game.hints.push(i);save(KEY,game)}
+      $('#clue').textContent=`Hint: ${c}`;hint.hidden=true;
+      $('#status').textContent=`${i+1} of ${N}, ${total()} pts`;
+    }catch{hint.disabled=false;hint.textContent='Hint didn’t load. Tap to retry'}
+  }
+  hint.onclick=showHint;
+  if(game.hints.includes(i))showHint();
+  const mark=(at,cls)=>{const el=document.createElement('div');el.className=cls;el.innerHTML='<i></i>';new maplibregl.Marker({element:el}).setLngLat(at).addTo(m)};
+  m.on('click',e=>{
+    const back=m.project(e.lngLat);
+    if(guessed||Math.hypot(back.x-e.point.x,back.y-e.point.y)>8)return;
+    guessed=true;hint.hidden=true;$('#peekbtn').hidden=true;$('#clue').textContent='';
+    const p=[e.lngLat.wrap().lng,e.lngLat.lat];
+    const bull=cityScore(p,b.at).km<=1;
+    mark(p,'pin guess');fx.beam(p,bull);
+    finish(p);
+  });
+  function finish(guess){
+    const{points,km}=cityScore(guess,b.at);
+    game.results.push({name:b.title,km:Math.round(km),pts:points});save(KEY,game);
+    const far=km<=1?`${Math.round(km*1000)} m`:`${Math.round(km).toLocaleString()} km`;
+    const btn=$('#act'),r=game.results.at(-1);
+    $('#msg').textContent='Finding it…';
+    const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+    m.fitBounds(bounds([guess,b.at],b.at[0]),{padding:60,maxZoom:15,duration:3200,linear:true,easing:ease});
+    fx.arc(guess,b.at,calm?0:300);
+    setTimeout(()=>{
+      if(m!==map||!btn.isConnected)return;
+      mark(b.at,'pin answer');
+      $('#status').textContent=`${game.results.length} of ${N}, ${total()} pts`;
+      $('#msg').innerHTML=`<b class="score">${points} points</b><br>${km<=1?'Within 1 km, so double points! ':''}${far} from ${esc(b.title)}.`;
+      $('#msg').className='in';
+      btn.textContent=points?'Bet on the year':game.results.length<N?'Next building':'See my total';
+      if(!points){const t=$('#story');t.hidden=false;t.onclick=()=>reveal(b,r)}btn.hidden=false;btn.className='in';
+      btn.onclick=()=>r.pts?wager(b,r):next();
+    },calm?300:3200);
+  }
+}
+function cityScore(guess,at){
+  const km=km2(guess,at);
+  return{km,points:km<=1?200:Math.max(0,Math.min(100,101-Math.ceil(km/25)))};
+}
+
+const next=()=>game.results.length<N?photo():summary();
+let audio;
+function clink(f){
+  navigator.vibrate?.(12);
+  try{
+    audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume();
+    const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;
+    o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.15,t);g.gain.exponentialRampToValueAtTime(.001,t+.18);
+    o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.2);
+  }catch{}
+}
+const BETS=[[100,1.1,'Within 100 years'],[25,2,'Within 25 years'],[5,8,'Within 5 years'],[0,20,'Exact year']];
+function wager(b,r){
+  app.innerHTML=`<div class="pad fit"><h2>Bet your ${r.pts} points?</h2><small>Tap one. Miss and you lose them.</small>
+  <div class="bets">${BETS.map((x,i)=>`<button data-b="${i}"><span>${x[2]}</span><b>Win +${Math.round(r.pts*x[1])-r.pts}</b></button>`).join('')}</div>
+  <button id="skip">Keep my ${r.pts}</button></div>`;
+  app.querySelectorAll('[data-b]').forEach(e=>e.onclick=()=>{clink(1400);yearScreen(b,r,r.pts,BETS[e.dataset.b])});
+  $('#skip').onclick=()=>yearScreen(b,r,0,null);
+}
+function yearScreen(b,r,risk,win){
+  const year=INFO[b.title][1],clamp=y=>Math.max(1000,Math.min(2026,y));
+  app.innerHTML=`<div class="pad fit center"><div class="shot">${b.art}</div><h2>When was ${esc(b.title)} finished?</h2>${win?`<small>${risk} on ${win[2].toLowerCase()} (shaded)</small>`:''}
+  <p class="big" id="now"></p><canvas id="line" role="slider" aria-label="Year finished" tabindex="0"></canvas>
+  <div id="foot"><div class="row">${[1200,1500,1700,1850,1950,2000].map(y=>`<button data-y="${y}">${y}</button>`).join('')}</div>
+  <button id="ok">Drag the timeline</button></div></div>`;
+  const cv=$('#line'),c=cv.getContext('2d'),d=devicePixelRatio||1,w=cv.clientWidth,ok=$('#ok');
+  cv.width=w*d;cv.height=110*d;c.scale(d,d);
+  let at=1800,guess=null,locked=false,drag=null,speed=0,glide=0;
+  ok.disabled=true;
+  const draw=()=>{
+    const X=y=>w/2+(y-at)*9;
+    c.clearRect(0,0,w,110);c.textAlign='center';c.font='14px Karla,sans-serif';
+    if(win){const mid=locked?guess:Math.round(at);c.fillStyle='#5dff9a33';c.fillRect(X(mid-win[0]-.5),22,(win[0]*2+1)*9,66)}
+    for(let y=Math.floor(at-w/18)-1;y<=at+w/18+1;y++){
+      const len=y%10==0?44:y%5?16:28;
+      c.fillStyle=y%10==0?'#e9f6ff':'#8391a8';c.fillRect(X(y),55-len/2,y%10?1:2,len);
+      if(y%10==0)c.fillText(y,X(y),96);
+    }
+    if(locked){c.fillStyle='#5dff9a';c.fillRect(X(guess)-2,22,4,66);c.fillText('You',X(guess),16)}
+    c.fillStyle='#2ee6ff';c.fillRect(w/2-1.5,20,3,70);
+    $('#now').textContent=Math.round(at);
+  };
+  const move=y=>{
+    const before=Math.round(at);at=clamp(y);draw();
+    if(Math.round(at)!=before)navigator.vibrate?.(3);
+    ok.disabled=false;ok.textContent=`Lock in ${Math.round(at)}`;
+  };
+  cv.onpointerdown=e=>{if(locked)return;cancelAnimationFrame(glide);cv.setPointerCapture(e.pointerId);drag={x:e.clientX,t:e.timeStamp};speed=0};
+  cv.onpointermove=e=>{
+    if(!drag||locked)return;
+    const step=-(e.clientX-drag.x)/9;speed=step/Math.max(8,e.timeStamp-drag.t);
+    drag={x:e.clientX,t:e.timeStamp};move(at+step);
+  };
+  cv.onpointerup=cv.onpointercancel=e=>{
+    if(!drag||locked)return;
+    if(e.timeStamp-drag.t>80)speed=0;
+    drag=null;let last=performance.now();
+    const coast=now=>{
+      const dt=Math.max(0,Math.min(40,now-last));last=now;speed*=Math.exp(-dt/450);
+      if(Math.abs(speed)>.004&&!locked&&cv.isConnected){move(at+speed*dt*1.6);glide=requestAnimationFrame(coast)}
+      else if(!locked&&cv.isConnected)move(Math.round(at));
+    };
+    glide=requestAnimationFrame(coast);
+  };
+  cv.onkeydown=e=>{const k={ArrowLeft:-1,ArrowRight:1}[e.key];if(k&&!locked)move(Math.round(at)+k)};
+  app.querySelectorAll('[data-y]').forEach(el=>el.onclick=()=>{cancelAnimationFrame(glide);move(+el.dataset.y)});
+  ok.onclick=()=>{
+    cancelAnimationFrame(glide);locked=true;drag=null;guess=at=Math.round(at);
+    const off=Math.abs(guess-year),hit=!!win&&off<=win[0],paid=hit?Math.round(risk*win[1]):0;
+    r.pts+=paid-risk;save(KEY,game);
+    $('#foot').innerHTML='';clink(700);
+    const ms=Math.min(4500,2200+off*10),t0=performance.now();
+    let shown=guess;
+    const roll=now=>{
+      if(!cv.isConnected)return;
+      const t=Math.max(0,Math.min(1,(now-t0)/ms));
+      at=guess+(year-guess)*ease(t);draw();
+      if(Math.abs(at-shown)>=Math.max(1,off/25)){shown=at;clink(900)}
+      if(t<1)return requestAnimationFrame(roll);
+      const miss=off?`${off} year${off>1?'s':''} off`:'Exactly right';
+      const note=`Built ${year}. ${miss}${!risk?'.':hit?`. You won +${paid-risk}.`:`. Bet lost: −${risk}.`}`;
+      $('#status').textContent=`${game.results.length} of ${N}, ${total()} pts`;
+      $('#foot').innerHTML=`<p class="in">${note}</p><div class="row in"><button id="nx">${game.results.length<N?'Next building':'See my total'}</button><button id="story">Read its story</button></div>`;
+      $('#nx').onclick=next;$('#story').onclick=()=>reveal(b,r,note);
+      clink(hit?1320:risk?200:880);
+    };
+    requestAnimationFrame(roll);
+  };
+  draw();
+}
+function reveal(b,r,note=''){
+  const[who,,when,story]=INFO[b.title];
+  $('#status').textContent=`${game.results.length} of ${N}, ${total()} pts`;
+  app.innerHTML=`<div class="pad grow in">${note?`<p><b>${note}</b></p>`:''}<h2>${esc(b.title)}</h2>
+  <p><b>Architect:</b> ${who}</p><p><b>Year:</b> ${when}</p><p>${story}</p>
+  <p>This round: ${r.pts} points.</p></div>
+  <div class="pad"><button id="nx">${game.results.length<N?'Next building':'See my total'}</button></div>`;
+  $('#nx').onclick=()=>game.results.length<N?photo():summary();
+}
+
+function summary(){
+  const fee=50*(game.hints||[]).length,seen=game.tallied;
+  const rows=game.results.map(r=>[`${esc(r.name)} <small>${r.km.toLocaleString()} km off</small>`,r.pts]);
+  if(fee)rows.push(['Continent hints',-fee]);
+  $('#status').textContent=day;
+  app.innerHTML=`<div class="pad grow"><p class="big" style="text-align:center"><span id="sum" style="display:inline-block">${seen?total():0}</span><small> points</small></p>
+  <ul id="tally" style="list-style:none;padding:0">${rows.map(([t,v])=>`<li class="${seen?'on':''}"><span>${t}</span><b>${v>0?'+':''}${v}</b></li>`).join('')}</ul>
+  <p style="text-align:center;margin-top:16px">Percentile today<br><b class="score">100th</b></p></div>`;
+  if(!seen)tally(rows);
+}
+function tally(rows){
+  const el=$('#sum'),items=document.querySelectorAll('#tally li');let sum=0,i=0;
+  const step=()=>{
+    if(!el.isConnected)return;
+    if(i==rows.length){
+      game.tallied=true;save(KEY,game);el.className='done';[660,880,1320].forEach((f,k)=>setTimeout(()=>clink(f),k*110));
+      if(!matchMedia('(prefers-reduced-motion:reduce)').matches)for(let k=0;k<70;k++){
+        const bit=document.createElement('div'),x=(Math.random()-.5)*innerWidth;
+        bit.className='bit';bit.style.cssText=`left:50%;top:90px;background:${['#5dff9a','#ffe45c','#ff3ea5','#2ee6ff'][k%4]}`;document.body.append(bit);
+        bit.animate([{transform:'none'},{transform:`translate(${x*.7}px,${-60*Math.random()}px) rotate(200deg)`,offset:.3},{transform:`translate(${x}px,${innerHeight*(.5+Math.random()*.5)}px) rotate(700deg)`,opacity:0}],{duration:1500+Math.random()*900,easing:'ease-out'}).onfinish=()=>bit.remove();
+      }
+      return;
+    }
+    items[i].classList.add('on');items[i].scrollIntoView({block:'nearest'});
+    const from=sum,add=rows[i++][1],t0=performance.now();sum+=add;let ticks=0;
+    const count=now=>{
+      const t=Math.max(0,Math.min(1,(now-t0)/650));el.textContent=Math.round(from+add*ease(t));
+      if(add&&t*8>ticks){ticks++;clink(400+ticks*70+i*60)}
+      if(t<1)requestAnimationFrame(count);else setTimeout(step,250);
+    };
+    requestAnimationFrame(count);
+  };
+  setTimeout(step,400);
+}
+$('#again').onclick=()=>{run++;try{localStorage.setItem('guesswhere-run',run)}catch{}window.maplibregl&&start()};
+init();
+</script></body></html>
