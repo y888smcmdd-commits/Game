@@ -133,6 +133,23 @@ async function building(n){
     const hit=found.find(Boolean);if(hit)return hit;
   }
 }
+// instant path: pick from the data/ files; falls back to live Wikipedia if the file is missing
+async function fromFile(){
+  try{
+    const get=async path=>{const res=await fetch(path);if(!res.ok)throw 0;return res.json()};
+    const counts=await get('data/index.json');
+    const files=await Promise.all(ORDER.map((lv,n)=>get(`data/${lv}-${rng(day+':file:'+run+':'+n)()*counts[lv]|0}.json`)));
+    ORDER.forEach((lv,n)=>{
+      const pool=files[n].filter(x=>!rounds.some(r=>r.title==x[0]));
+      const[title,lon,lat,img,who,year,story,id]=pool[rng(day+':'+run+':'+n)()*pool.length|0];
+      INFO[title]=[esc(who||'Not listed'),year,String(year),esc(story)+` <a target="_blank" rel="noopener" href="https://en.wikipedia.org/?curid=${id}">Text and photo from Wikipedia</a>`];
+      rounds.push({title,at:[lon,lat],art:`<img alt="Mystery building" src="${esc(img)}">`});
+      new Image().src=img;
+    });
+    save(KEY+'-rounds',{rounds,info:INFO});
+    return true;
+  }catch{rounds=[];return false}
+}
 async function init(){
   if(!window.d3||!window.maplibregl){app.innerHTML='<p class="pad">The map didn’t load. Close this page and open it again.</p>';return}
   menu();
@@ -160,7 +177,7 @@ async function start(){
   try{
     const saved=load(KEY+'-rounds');
     if(saved){rounds=saved.rounds;Object.assign(INFO,saved.info)}
-    else{
+    else if(!await fromFile()){
       for(let n=0;n<N;n++){say(`Finding building ${n+1} of ${N}…`);const b=await building(n);if(!b)throw 0;rounds.push(b)}
       save(KEY+'-rounds',{rounds,info:INFO});
     }
